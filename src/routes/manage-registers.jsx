@@ -38,8 +38,8 @@ const sessionLines = (t) =>
     : t.sessions.map((x, i) => {
         const name = t.sessions.length > 1 ? `${i + 1}. ` : "";
         if (!x.checkIn) return { text: `${name}Not recorded`, off: true };
-        const out = x.checkOut ? x.recorder || "Not set" : "No check-out";
-        return { text: `${name}${x.opens || "?"}–${x.closes || "?"} · ${out}` };
+        // What is recorded and when check-in is open; who records check-out stays in the template.
+        return { text: `${name}${x.checkOut ? "Check-in and check-out" : "Check-in only"}, ${x.opens || "?"}–${x.closes || "?"}` };
       });
 const dash = <span className="text-muted-foreground">Not set</span>;
 
