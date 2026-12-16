@@ -6,7 +6,7 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { COLUMN_TONES, SheetTable } from "@/components/upload-instructions";
 import { backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 
-const LEGEND = ["fixed", "auto", "required", "optional"];
+const LEGEND = ["fixed", "auto", "marking", "system", "required", "optional"];
 
 /**
  * Review step before generating a template: a preview of the template with its columns
@@ -30,9 +30,9 @@ export function TemplateReview({ crumb, templateName, workbook, guide, groups, b
     const label = group ? group.label : column.label;
     const info = group ?? guide[label] ?? {};
     const required = group?.requiredColumns ? group.requiredColumns.includes(column.label) : !!info.required;
-    const tone = locked.includes(label) ? "fixed" : prefilled.includes(label) ? "auto" : required ? "required" : "optional";
+    const tone = group?.tone ? group.tone : locked.includes(label) ? "fixed" : prefilled.includes(label) ? "auto" : required ? "required" : "optional";
     const format = column.label === "Register ID" ? "BILL XXXXXXXX" : undefined;
-    return { tone, format, help: tone === "auto" || tone === "fixed" ? "Filled in from your selections." : info.help };
+    return { tone, format, help: (tone === "auto" || tone === "fixed") && !info.help ? "Filled in from your selections." : info.help };
   };
 
   // The legend lists only the kinds of column on the sheet being shown.

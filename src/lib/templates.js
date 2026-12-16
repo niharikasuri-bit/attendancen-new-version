@@ -270,6 +270,10 @@ export const REGISTER_COLUMN_GUIDE = {
 };
 
 export const REGISTER_COLUMN_GROUPS = [
+  { pattern: /^(State|LGA|Ward|Settlement)( – .+)?$/, label: "Where", help: "From your setup: the boundary of this register." },
+  { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
+  { pattern: / · Check-(in|out)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled while marking." },
+  { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "system", help: "Filled by the app while marking." },
   {
     pattern: /^(Country|Province|District|Administrative Post|Locality|Village)$/,
     label: "Boundary (Country → Village)",
@@ -287,8 +291,133 @@ function nextRegisterIds(count) {
   return Array.from({ length: count }, (_, i) => `BILL ${start + i}`);
 }
 
+/* ---------- Event tabs: one sheet per event picked on the Customize page ---------- */
+
+const LEVEL_ORDER = ["State", "LGA", "Ward", "Settlement"];
+const SESSION_CODE = (i, part) => `HCM_ATTENDANCE_SESSION_${i + 1}_${part}`;
+const EVENT_NAME = "HCM_ATTENDANCE_EVENT_NAME";
+const EVENT_DATES = "HCM_ATTENDANCE_EVENT_DATES";
+const TOTAL_HOURS = "HCM_ATTENDANCE_TOTAL_HOURS";
+
+/** The area's chain of parents, e.g. { State, LGA, Ward, Settlement } for a settlement. */
+function areaChain(level, name) {
+  const chain = { State: SAMPLE_AREAS.State[0] };
+  let ward = level === "Ward" ? name : level === "Settlement" ? name.replace(/ Settlement \d+$/, "") : null;
+  if (ward) {
+    chain.LGA = SAMPLE_AREAS.LGA[SAMPLE_WARDS.indexOf(ward) % SAMPLE_AREAS.LGA.length];
+    chain.Ward = ward;
+  }
+  if (level === "LGA") chain.LGA = name;
+  if (level === "Settlement") chain.Settlement = name;
+  return chain;
+}
+
+/** Registers for one event: each boundary at each picked level where a role taking part works. */
+function eventAreas(setup) {
+  const levels = LEVEL_ORDER.filter((l) => setup.levels.includes(l));
+  const lowest = levels.at(-1);
+  const working = new Set(setup.roleLevels ?? levels);
+  return levels
+    .filter((l) => working.has(l))
+    .flatMap((level) =>
+      (setup.scope === "some" && level === lowest ? setup.some : SAMPLE_AREAS[level]).map((name) => {
+        const chain = areaChain(level, name);
+        const path = levels.slice(0, levels.indexOf(level) + 1).map((l) => chain[l]).filter(Boolean).join(" – ");
+        return { level, name, path, code: boundaryCodeFor(level, name) };
+      }),
+    );
+}
+
+const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+const eventDates = (e) => (e.from === e.to ? shortDate(e.from) : `${shortDate(e.from)} to ${shortDate(e.to)}`);
+
+function eventColumns(event) {
+  const { setup } = event;
+  const levels = LEVEL_ORDER.filter((l) => setup.levels.includes(l));
+  return [
+    { code: REGISTER_ID, label: "Register ID", width: 22 },
+    { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45 },
+    { code: EVENT_NAME, label: "Event", width: 22 },
+    { code: EVENT_DATES, label: "Dates", width: 20 },
+    ...setup.sessions.flatMap((x, i) => [
+      { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} (${x.in}–${x.out}) · Check-in`, width: 30 },
+      { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} (${x.in}–${x.out}) · Check-out`, width: 30 },
+      ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, width: 22 }] : []),
+      ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 18 }] : []),
+    ]),
+    { code: TOTAL_HOURS, label: "Total hours", width: 14 },
+    { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
+    { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
+    { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
+  ];
+}
+
+function eventInstructions(events) {
+  return [
+    "Instructions for filling the Attendance Register template:",
+    "",
+    "Your events:",
+    ...events.map((e) => `• ${e.name}: ${eventDates(e)} · ${e.setup.sessions.length} ${e.setup.sessions.length === 1 ? "session" : "sessions"}`),
+    "",
+    "1. There is one tab for each event, with one row for each register.",
+    "2. The boundary, Event and Dates columns are filled in from your setup and cannot be changed.",
+    "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
+    "4. Check-in and Check-out are empty now. They are filled while marking.",
+    "5. Face, Sign and Total hours are filled by the app while marking.",
+    "6. Upload the file back to the system to create the registers.",
+  ].join("\n");
+}
+
+function buildEventTemplate(events) {
+  const areasByEvent = events.map((e) => eventAreas(e.setup));
+  const total = areasByEvent.reduce((n, a) => n + a.length, 0);
+  const ids = nextRegisterIds(total);
+  let next = 0;
+  return {
+    fileName: "Attendance_Register_Template.xlsx",
+    audit: {
+      action: "Template Downloaded",
+      details: `Attendance register template downloaded · ${total} registers · ${events.length} ${events.length === 1 ? "event" : "events"}`,
+    },
+    sheets: [
+      {
+        name: "Instructions",
+        guide: true,
+        columns: [{ code: "HCM_ATTENDANCE_REGISTER_README_INSTRUCTIONS", label: eventInstructions(events), width: 100, wrap: true }],
+        rows: [],
+      },
+      ...events.map((e, ei) => {
+        const columns = eventColumns(e);
+        return {
+          name: e.name.slice(0, 31),
+          columns,
+          rows: areasByEvent[ei].map((a) => {
+            const row = columns.map(() => null);
+            const put = (code, v) => (row[columns.findIndex((c) => c.code === code)] = v);
+            put(REGISTER_ID, ids[next++]);
+            put(BOUNDARY_NAME, a.path);
+            put(BOUNDARY_LEVEL, a.level);
+            put(BOUNDARY_CODE, a.code);
+            put(REGISTER_SESSIONS, e.setup.sessions.length);
+            put(EVENT_NAME, e.name);
+            put(EVENT_DATES, eventDates(e));
+            return row;
+          }),
+        };
+      }),
+      {
+        name: "Boundary Data",
+        reference: true,
+        columns: BOUNDARY_DATA_COLUMNS,
+        rows: SAMPLE_VILLAGES.map((v) => [...SAMPLE_BOUNDARY_PATH, v.village, v.code, crypto.randomUUID()]),
+      },
+    ],
+  };
+}
+
 export function buildRegisterTemplate() {
-  const { templateLevels, templateFrequency } = getState();
+  const { templateLevels, templateFrequency, templateEvents } = getState();
+  if (templateEvents?.length) return buildEventTemplate(templateEvents);
   const sessions = sessionsPerDay(templateFrequency);
   const areas = registerAreas(templateLevels);
   const registerIds = nextRegisterIds(areas.length);
@@ -323,7 +452,7 @@ export function buildRegisterTemplate() {
 export const downloadRegisterTemplate = () => downloadWorkbook(buildRegisterTemplate());
 
 async function parseRegisterTemplate(file) {
-  const [rows = []] = await readTemplate(file, [REGISTER_ID, BOUNDARY_CODE]);
+  const rows = (await readTemplate(file, [REGISTER_ID, BOUNDARY_CODE])).flat();
   const registers = [];
   for (const row of rows) {
     // Older files have one column per level (Country → Village) instead of Boundary Level + Name.

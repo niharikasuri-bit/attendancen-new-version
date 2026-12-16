@@ -6,7 +6,7 @@ import { REGISTER_COLUMN_GROUPS, REGISTER_COLUMN_GUIDE, buildRegisterTemplate } 
 
 export default function RegisterSummary() {
   const store = useAttendanceStore();
-  const workbook = useMemo(() => buildRegisterTemplate(), [store.templateFrequency, store.templateLevels]);
+  const workbook = useMemo(() => buildRegisterTemplate(), [store.templateFrequency, store.templateLevels, store.templateEvents]);
 
   // Nothing chosen yet (e.g. opened directly): start the customize steps.
   if (!store.templateLevels.length || !store.templateFrequency) return <Navigate to="/attendance/customize" replace />;
@@ -21,7 +21,7 @@ export default function RegisterSummary() {
       guide={REGISTER_COLUMN_GUIDE}
       groups={REGISTER_COLUMN_GROUPS}
       prefilled={["Register ID", "Sessions"]}
-      locked={["Boundary Level", "Boundary Name"]}
+      locked={["Boundary Level", "Boundary Name", "Where", "Event"]}
     />
   );
 }

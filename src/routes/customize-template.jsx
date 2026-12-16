@@ -6,7 +6,6 @@ import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/compo
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
-import { BeforeYouBegin, REGISTER_STEPS } from "@/components/before-you-begin";
 import { SAMPLE_AREAS } from "@/lib/templates";
 import { hasGeneratedRegisters } from "./attendance-home";
 
@@ -222,7 +221,6 @@ export default function CustomizeTemplate() {
     }),
   );
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
-  const [introOpen, setIntroOpen] = useState(!resuming);
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
 
   const picked = events.filter((e) => e.picked);
@@ -254,7 +252,11 @@ export default function CustomizeTemplate() {
   })();
 
   const confirm = () => {
-    const chosen = picked.map((e) => ({ name: e.name, from: e.from, to: e.to, setup: setups[e.name] }));
+    const chosen = picked.map((e) => {
+      const s = setups[e.name];
+      const roleLevels = [...new Set(MICROPLAN_ROLES.filter((r) => s.roles.includes(r.name)).map((r) => r.level))];
+      return { name: e.name, from: e.from, to: e.to, setup: { ...s, roleLevels } };
+    });
     // The review page still builds one register sheet: it uses every level picked and the most sessions in any event.
     const levels = levelOrder([...new Set(chosen.flatMap((c) => c.setup.levels))]);
     const frequency = chosen.some((c) => c.setup.sessions.length > 1) ? "Twice a day" : "Once a day";
@@ -618,7 +620,6 @@ export default function CustomizeTemplate() {
           {step.q === "confirm" ? "Confirm Setup" : step.q === "times" && step.index === picked.length - 1 ? "Review Setup" : "Next"}
         </button>
       </FlowFooter>
-      <BeforeYouBegin open={introOpen} onClose={() => setIntroOpen(false)} content={REGISTER_STEPS} />
       <Dialog open={existsAlertOpen} onOpenChange={setExistsAlertOpen}>
         <DialogContent className="max-w-[40rem] gap-0 bg-white px-10 pb-8 pt-10 text-center sm:rounded-lg">
           <svg viewBox="0 0 24 24" className="mx-auto size-14" aria-hidden="true">
