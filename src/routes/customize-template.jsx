@@ -50,6 +50,7 @@ const STEPS = [
   { id: "who", label: "Attendees" },
   { id: "marking", label: "Marking" },
   { id: "sessions", label: "Times a Day" },
+  { id: "record", label: "Check-in and Check-out" },
 ];
 
 const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, record: true });
@@ -59,12 +60,16 @@ const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r
 
 /** "Different for each event" or "Same for all events", in the user-mapping enrollment pattern. */
 const WHERE_SCOPE = [
-  { value: "different", label: "Different boundary levels for each event", text: "Choose the boundary levels for each event separately." },
   { value: "same", label: "Same boundary levels for all events", text: "Choose one set of boundary levels that applies to every event." },
+  { value: "different", label: "Different boundary levels for each event", text: "Choose the boundary levels for each event separately." },
 ];
 const FREQ_SCOPE = [
-  { value: "different", label: "Different number of times for each event", text: "Choose how many times a day attendance is taken for each event separately." },
   { value: "same", label: "Same number of times for all events", text: "Choose one option that applies to every event." },
+  { value: "different", label: "Different number of times for each event", text: "Choose how many times a day attendance is taken for each event separately." },
+];
+const RECORD_SCOPE = [
+  { value: "same", label: "Same for all events", text: "Choose one setting that applies to every event." },
+  { value: "different", label: "Different for each event", text: "Choose for each event separately." },
 ];
 
 /**
@@ -273,10 +278,12 @@ export default function CustomizeTemplate() {
   );
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
   // Boundaries and times a day can be the same for every event or set per event.
-  const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? null);
+  const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? "same");
   const [sharedLevels, setSharedLevels] = useState(() => (first?.whereMode === "same" ? first.levels : []));
-  const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? null);
-  const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency, record: first.record } : { frequency: null, record: true }));
+  const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
+  const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: null }));
+  const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
+  const [sharedRecord, setSharedRecord] = useState(() => (first?.recordMode === "same" ? first.record : true));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
 
@@ -285,9 +292,10 @@ export default function CustomizeTemplate() {
   const single = picked.length < 2;
   const sameWhere = single || whereMode === "same";
   const sameFreq = single || freqMode === "same";
+  const sameRecord = single || recordMode === "same";
   const setupOf = (name) => {
     const s = { ...newEventSetup(), ...setups[name] };
-    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameFreq ? shared : {}) };
+    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? { record: sharedRecord } : {}) };
   };
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
@@ -296,12 +304,10 @@ export default function CustomizeTemplate() {
       case "events":
         return picked.length > 0 && picked.every((e) => e.from && e.to && e.to >= e.from);
       case "where":
-        if (!single && !whereMode) return false;
         return sameWhere ? sharedLevels.length > 0 : picked.every((e) => setupOf(e.name).levels.length > 0);
       case "who":
         return picked.every((e) => setupOf(e.name).roles.length > 0);
       case "sessions":
-        if (!single && !freqMode) return false;
         return sameFreq ? !!shared.frequency : picked.every((e) => !!setupOf(e.name).frequency);
       default:
         return true;
@@ -318,7 +324,7 @@ export default function CustomizeTemplate() {
         name: e.name,
         from: e.from,
         to: e.to,
-        setup: { ...s, scope: "all", some: [], whereMode: sameWhere ? "same" : "different", freqMode: sameFreq ? "same" : "different", roleLevels, sessions },
+        setup: { ...s, scope: "all", some: [], whereMode: sameWhere ? "same" : "different", freqMode: sameFreq ? "same" : "different", recordMode: sameRecord ? "same" : "different", roleLevels, sessions },
       };
     });
     const levels = levelOrder([...new Set(chosen.flatMap((c) => c.setup.levels))]);
@@ -328,7 +334,7 @@ export default function CustomizeTemplate() {
   };
 
   const next = () => {
-    if (step === "sessions") return confirm();
+    if (step === "record") return confirm();
     if (step === "where") {
       if (sameWhere && sharedLevels.length === BOUNDARY_LEVELS.length && hasGeneratedRegisters()) return setExistsAlertOpen(true);
       // Roles can only come from the levels picked, so drop any that no longer fit.
@@ -508,17 +514,14 @@ export default function CustomizeTemplate() {
                           </button>
                         ))}
                       </div>
-                      <Field label="Record check-in and check-out times">
-                        <Switch label="Record check-in and check-out times" checked={shared.record} onChange={(record) => setShared((x) => ({ ...x, record }))} />
-                      </Field>
                     </div>
                   )}
                   {!sameFreq && (
-                    <EventTable columns={["Event", "Times a day", "Record check-in and check-out times"]} template="220px minmax(0,1fr) 260px">
+                    <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
                         return (
-                          <EventRow key={e.name} template="220px minmax(0,1fr) 260px">
+                          <EventRow key={e.name} template="220px minmax(0,1fr)">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <ChoiceRow
                               label={`Times a day for ${e.name}`}
@@ -526,10 +529,39 @@ export default function CustomizeTemplate() {
                               onChange={(frequency) => update(e.name, { frequency })}
                               options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label }))}
                             />
-                            <Switch label={`Record check-in and check-out times for ${e.name}`} checked={s.record} onChange={(record) => update(e.name, { record })} />
                           </EventRow>
                         );
                       })}
+                    </EventTable>
+                  )}
+                </>
+              )}
+
+              {step === "record" && (
+                <>
+                  <h2 className="text-2xl font-bold text-heading">Should check-in and check-out times be recorded?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose whether the time workers check in and check out is recorded.</p>
+                  {!single && (
+                    <div className="mt-4 space-y-3">
+                      {RECORD_SCOPE.map((o) => (
+                        <RadioCard key={o.value} label={o.label} text={o.text} selected={recordMode === o.value} onSelect={() => setRecordMode(o.value)} />
+                      ))}
+                    </div>
+                  )}
+                  {sameRecord ? (
+                    <div className={single ? "" : "mt-6 border-t border-border pt-1"}>
+                      <Field label="Record check-in and check-out times">
+                        <Switch label="Record check-in and check-out times" checked={sharedRecord} onChange={setSharedRecord} />
+                      </Field>
+                    </div>
+                  ) : (
+                    <EventTable columns={["Event", "Record check-in and check-out times"]} template="220px minmax(0,1fr)">
+                      {picked.map((e) => (
+                        <EventRow key={e.name} template="220px minmax(0,1fr)">
+                          <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
+                          <Switch label={`Record check-in and check-out times for ${e.name}`} checked={setupOf(e.name).record} onChange={(record) => update(e.name, { record })} />
+                        </EventRow>
+                      ))}
                     </EventTable>
                   )}
                 </>
@@ -550,7 +582,7 @@ export default function CustomizeTemplate() {
           </Link>
         )}
         <button disabled={!canContinue} onClick={next} className={primaryButtonClass}>
-          {step === "sessions" ? "Review Template" : "Next"}
+          {step === "record" ? "Review Template" : "Next"}
         </button>
       </FlowFooter>
       <Dialog open={existsAlertOpen} onOpenChange={setExistsAlertOpen}>
