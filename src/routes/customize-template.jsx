@@ -17,7 +17,7 @@ export const BOUNDARY_LEVELS = [
 
 export const FREQUENCIES = [
   { label: "Once a day", chip: "One register with a single attendance session" },
-  { label: "Twice a day", chip: "One register with multiple attendance sessions" },
+  { label: "Twice a day", chip: "One register with 2 attendance sessions" },
 ];
 
 /** Events configured in the console. Dates are the sample campaign's. */
@@ -53,8 +53,7 @@ const STEPS = [
   { id: "record", label: "Marking Window" },
 ];
 
-const WINDOW_COLUMNS = "200px 70px 120px 120px 120px 160px";
-const RECORDERS = ["Worker", "Supervisor"];
+const RECORDERS = ["Worker checks out in the app", "Recorded at the finishing time", "Supervisor enters it"];
 const emptyWindow = () => ({ opens: "", closes: "", finish: "", recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
 const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, windows: emptyWindows() });
@@ -557,14 +556,10 @@ export default function CustomizeTemplate() {
               {step === "record" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Enter when check-in opens and closes, the finishing time, and who records check-out for each session.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">For each session, enter when check-in opens and closes, the finishing time, and who records check-out.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable
-                      groups={[{ label: "" }, { label: "" }, { label: "Check-in", span: 2 }, { label: "Check-out", span: 2 }]}
-                      columns={["Event", "Session", "Opens", "Closes", "Finishing time", "Who records it"]}
-                      template={WINDOW_COLUMNS}
-                    >
+                    <EventTable columns={["Event", "Marking window"]} template="260px minmax(0,1fr)">
                       {(sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const x = e.shared ? sharedTimes : setupOf(e.name);
                         const count = e.shared ? sharedCount : sessionCount(x.frequency);
@@ -574,26 +569,49 @@ export default function CustomizeTemplate() {
                         };
                         const suffix = e.shared ? "for all events" : `for ${e.name}`;
                         return (
-                          <EventRow key={e.name} template={WINDOW_COLUMNS}>
-                            <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <div className="col-span-5 grid gap-2">
+                          <EventRow key={e.name} template="260px minmax(0,1fr)">
+                            <span className="pt-2 text-sm font-semibold text-foreground">{e.name}</span>
+                            <div className="grid gap-2 py-1">
                               {x.windows.slice(0, count).map((w, i) => {
                                 const name = `Session ${i + 1}`;
+                                const id = `${e.shared ? "all" : e.name.replace(/\W/g, "")}-${i}`;
+                                const field = (key, label, input) => (
+                                  <label htmlFor={`${id}-${key}`} className="grid gap-1">
+                                    <span className="text-xs font-semibold text-[#505A5F]">{label}</span>
+                                    {input}
+                                  </label>
+                                );
                                 return (
-                                  <div key={i} className="grid items-center gap-4" style={{ gridTemplateColumns: WINDOW_COLUMNS.split(" ").slice(1).join(" ") }}>
-                                    <span className="text-sm text-foreground">{name}</span>
-                                    <input type="time" aria-label={`${name} check-in opens ${suffix}`} value={w.opens} onChange={(ev) => setWindow(i, { opens: ev.target.value })} className={dateClass} />
-                                    <input type="time" aria-label={`${name} check-in closes ${suffix}`} value={w.closes} onChange={(ev) => setWindow(i, { closes: ev.target.value })} className={dateClass} />
-                                    <input type="time" aria-label={`${name} finishing time ${suffix}`} value={w.finish} onChange={(ev) => setWindow(i, { finish: ev.target.value })} className={dateClass} />
-                                    <select aria-label={`${name} who records check-out ${suffix}`} value={w.recorder} onChange={(ev) => setWindow(i, { recorder: ev.target.value })} className={dateClass}>
-                                      <option value="" disabled>
-                                        Select...
-                                      </option>
-                                      {RECORDERS.map((r) => (
-                                        <option key={r}>{r}</option>
-                                      ))}
-                                    </select>
-                                  </div>
+                                  <section key={i} aria-label={`${name} ${suffix}`} className="rounded-md border border-border bg-[#FAFAFA] px-4 py-3">
+                                    {count > 1 && <h3 className="mb-2 text-sm font-bold text-foreground">{name}</h3>}
+                                    <div className="flex flex-wrap gap-x-10 gap-y-3">
+                                      <fieldset>
+                                        <legend className="mb-1.5 text-sm font-semibold text-foreground">Check-in</legend>
+                                        <div className="grid grid-cols-[130px_130px] gap-3">
+                                          {field("opens", "Opens", <input id={`${id}-opens`} type="time" value={w.opens} onChange={(ev) => setWindow(i, { opens: ev.target.value })} className={dateClass} />)}
+                                          {field("closes", "Closes", <input id={`${id}-closes`} type="time" value={w.closes} onChange={(ev) => setWindow(i, { closes: ev.target.value })} className={dateClass} />)}
+                                        </div>
+                                      </fieldset>
+                                      <fieldset>
+                                        <legend className="mb-1.5 text-sm font-semibold text-foreground">Check-out</legend>
+                                        <div className="grid grid-cols-[130px_250px] gap-3">
+                                          {field("finish", "Finishing time", <input id={`${id}-finish`} type="time" value={w.finish} onChange={(ev) => setWindow(i, { finish: ev.target.value })} className={dateClass} />)}
+                                          {field(
+                                            "recorder",
+                                            "Who records it",
+                                            <select id={`${id}-recorder`} value={w.recorder} onChange={(ev) => setWindow(i, { recorder: ev.target.value })} className={dateClass}>
+                                              <option value="" disabled>
+                                                Select...
+                                              </option>
+                                              {RECORDERS.map((r) => (
+                                                <option key={r}>{r}</option>
+                                              ))}
+                                            </select>,
+                                          )}
+                                        </div>
+                                      </fieldset>
+                                    </div>
+                                  </section>
                                 );
                               })}
                             </div>
