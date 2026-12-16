@@ -722,14 +722,12 @@ export default function CustomizeTemplate() {
                             <span className="self-center">Event</span>
                             {twice && <span className="self-center">Session</span>}
                             <div className={`${inBlock} content-center`}>
-                              <span className="col-span-3 text-sm text-foreground">Check-in</span>
-                              <span className="font-normal text-[#505A5F]">Record check-in</span>
+                              <span>Check-in</span>
                               {req("Opens")}
                               {req("Closes")}
                             </div>
                             <div className={`${outBlock} content-center`}>
-                              <span className="col-span-2 text-sm text-foreground">Check-out</span>
-                              <span className="font-normal text-[#505A5F]">Record check-out</span>
+                              <span>Check-out</span>
                               {req("Who records it")}
                             </div>
                             <span />
