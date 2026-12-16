@@ -231,9 +231,9 @@ function EventRow({ template, children }) {
 /** A "same for all events" checkbox: ticked = one row for all events, unticked = a row per event. */
 function SameCheckbox({ label, checked, onChange }) {
   return (
-    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="mt-5 flex items-center gap-3 text-left">
-      <Checkbox checked={checked} size="size-5" />
-      <span className="text-base font-semibold text-foreground">{label}</span>
+    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="mt-5 flex items-center gap-4 text-left">
+      <Checkbox checked={checked} size="size-6" />
+      <span className="text-base text-[#0B0C0C]">{label}</span>
     </button>
   );
 }
@@ -420,10 +420,10 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   <EventTable
                     columns={["Event", <span key="lv" className="flex items-center gap-1.5">Boundary level {BoundaryTip}</span>]}
-                    template="220px minmax(0,1fr)"
+                    template="260px minmax(0,1fr)"
                   >
                     {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => (
-                      <EventRow key={e.name} template="220px minmax(0,1fr)">
+                      <EventRow key={e.name} template="260px minmax(0,1fr)">
                         <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                         <MultiSelect
                           label={e.shared ? "Boundary levels" : `Boundary levels for ${e.name}`}
@@ -444,11 +444,11 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
                   {sameWhere && !single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable columns={["Event", "Roles"]} template="220px minmax(0,1fr)">
+                    <EventTable columns={["Event", "Roles"]} template="260px minmax(0,1fr)">
                       {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const levels = e.shared ? sharedLevels : setupOf(e.name).levels;
                         return (
-                          <EventRow key={e.name} template="220px minmax(0,1fr)">
+                          <EventRow key={e.name} template="260px minmax(0,1fr)">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <MultiSelect
                               label={e.shared ? "Roles for all events" : `Roles for ${e.name}`}
@@ -469,11 +469,11 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">How will attendance be marked for the events?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose face check, signature, or both for each event.</p>
-                  <EventTable columns={["Event", "Face check", "Signature"]} template="220px minmax(0,1fr) minmax(0,1fr)">
+                  <EventTable columns={["Event", "Face check", "Signature"]} template="260px 170px 170px">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
                       return (
-                        <EventRow key={e.name} template="220px minmax(0,1fr) minmax(0,1fr)">
+                        <EventRow key={e.name} template="260px 170px 170px">
                           <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                           <Switch label={`Face check for ${e.name}`} checked={s.face} onChange={(face) => update(e.name, { face })} />
                           <Switch label={`Signature for ${e.name}`} checked={s.sign} onChange={(sign) => update(e.name, { sign })} />
@@ -491,8 +491,8 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.sessions} checked={freqMode === "same"} onChange={(on) => setFreqMode(on ? "same" : "different")} />}
                   {sameFreq && (
                     <div>
-                      <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
-                        <EventRow template="220px minmax(0,1fr)">
+                      <EventTable columns={["Event", "Times a day"]} template="260px minmax(0,1fr)">
+                        <EventRow template="260px minmax(0,1fr)">
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
                           <ChoiceRow
                             label="Times a day for all events"
@@ -506,11 +506,11 @@ export default function CustomizeTemplate() {
                   )}
                   {!sameFreq && (
                     <div>
-                    <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
+                    <EventTable columns={["Event", "Times a day"]} template="260px minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
                         return (
-                          <EventRow key={e.name} template="220px minmax(0,1fr)">
+                          <EventRow key={e.name} template="260px minmax(0,1fr)">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <ChoiceRow
                               label={`Times a day for ${e.name}`}

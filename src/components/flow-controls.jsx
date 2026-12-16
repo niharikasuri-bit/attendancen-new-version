@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Check } from "lucide-react";
 
 export const backButtonClass =
   "flex items-center gap-1.5 rounded-md border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/5";
@@ -7,14 +7,15 @@ export const primaryButtonClass =
   "rounded-md bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Checkbox({ checked, indeterminate = false, size = "size-4" }) {
+  // DS checkbox: white box, #505A5F border when off; #C84C0E border + tick (or inner square) when on.
   const on = checked || indeterminate;
   return (
     <span
-      className={`flex ${size} shrink-0 items-center justify-center rounded-xs border ${
-        on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"
+      className={`flex ${size} shrink-0 items-center justify-center rounded-[2px] border-2 bg-white ${
+        on ? "border-[#C84C0E] text-[#C84C0E]" : "border-[#505A5F]"
       }`}
     >
-      {checked ? <Check className="size-3" strokeWidth={3} /> : indeterminate && <Minus className="size-3" strokeWidth={3} />}
+      {checked ? <Check className="size-[80%]" strokeWidth={2.5} /> : indeterminate && <span className="size-1/2 bg-[#C84C0E]" />}
     </span>
   );
 }
