@@ -64,6 +64,10 @@ const WHERE_SCOPE = [
   { value: "same", label: "Same boundary levels for all events", text: "Choose one set of boundary levels that applies to every event." },
   { value: "different", label: "Different boundary levels for each event", text: "Choose the boundary levels for each event separately." },
 ];
+const ROLE_SCOPE = [
+  { value: "same", label: "Same roles for all events", text: "Choose one set of roles that applies to every event." },
+  { value: "different", label: "Different roles for each event", text: "Choose the roles for each event separately." },
+];
 const FREQ_SCOPE = [
   { value: "same", label: "Same number of times for all events", text: "Choose one option that applies to every event." },
   { value: "different", label: "Different number of times for each event", text: "Choose how many times a day attendance is taken for each event separately." },
@@ -279,6 +283,9 @@ export default function CustomizeTemplate() {
   // Boundaries and times a day can be the same for every event or set per event.
   const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? "same");
   const [sharedLevels, setSharedLevels] = useState(() => (first?.whereMode === "same" ? first.levels : []));
+  // Roles belong to boundary levels, so "same roles" is only offered when boundaries are the same.
+  const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
+  const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode === "same" ? first.roles : []));
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
   const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: null }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
@@ -290,11 +297,12 @@ export default function CustomizeTemplate() {
   const picked = events.filter((e) => e.picked);
   const single = picked.length < 2;
   const sameWhere = single || whereMode === "same";
+  const sameRoles = single || (sameWhere && rolesMode === "same");
   const sameFreq = single || freqMode === "same";
   const sameRecord = single || recordMode === "same";
   const setupOf = (name) => {
     const s = { ...newEventSetup(), ...setups[name] };
-    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
+    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
   };
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
@@ -305,7 +313,7 @@ export default function CustomizeTemplate() {
       case "where":
         return sameWhere ? sharedLevels.length > 0 : picked.every((e) => setupOf(e.name).levels.length > 0);
       case "who":
-        return picked.every((e) => setupOf(e.name).roles.length > 0);
+        return sameRoles ? sharedRoles.length > 0 : picked.every((e) => setupOf(e.name).roles.length > 0);
       case "record":
         return sameRecord ? timesDone(sharedTimes) : picked.every((e) => timesDone(setupOf(e.name)));
       case "sessions":
@@ -325,7 +333,7 @@ export default function CustomizeTemplate() {
         name: e.name,
         from: e.from,
         to: e.to,
-        setup: { ...s, scope: "all", some: [], whereMode: sameWhere ? "same" : "different", freqMode: sameFreq ? "same" : "different", recordMode: sameRecord ? "same" : "different", roleLevels, sessions },
+        setup: { ...s, scope: "all", some: [], whereMode: sameWhere ? "same" : "different", rolesMode: sameRoles ? "same" : "different", freqMode: sameFreq ? "same" : "different", recordMode: sameRecord ? "same" : "different", roleLevels, sessions },
       };
     });
     const levels = levelOrder([...new Set(chosen.flatMap((c) => c.setup.levels))]);
@@ -348,6 +356,7 @@ export default function CustomizeTemplate() {
           }),
         ),
       );
+      setSharedRoles((roles) => roles.filter((r) => sharedLevels.includes(MICROPLAN_ROLES.find((x) => x.name === r).level)));
     }
     setStepIndex((i) => i + 1);
   };
@@ -447,23 +456,32 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Whose attendance is taken in each event?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
-                  <EventTable columns={["Event", "Roles"]} template="220px minmax(0,1fr)">
-                    {picked.map((e) => {
-                      const s = setupOf(e.name);
-                      return (
-                        <EventRow key={e.name} template="220px minmax(0,1fr)">
-                          <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                          <MultiSelect
-                            label={`Roles for ${e.name}`}
-                            placeholder="Select roles..."
-                            options={offeredRoles(s.levels).map((r) => ({ value: r.name, meta: `${r.people} users` }))}
-                            selected={s.roles}
-                            onChange={(roles) => update(e.name, { roles })}
-                          />
-                        </EventRow>
-                      );
-                    })}
-                  </EventTable>
+                  {sameWhere && !single && (
+                    <div className="mt-4 space-y-3">
+                      {ROLE_SCOPE.map((o) => (
+                        <RadioCard key={o.value} label={o.label} text={o.text} selected={rolesMode === o.value} onSelect={() => setRolesMode(o.value)} align="center" />
+                      ))}
+                    </div>
+                  )}
+                  <div className={sameWhere && !single ? "mt-6 border-t border-border" : ""}>
+                    <EventTable columns={["Event", "Roles"]} template="220px minmax(0,1fr)">
+                      {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
+                        const levels = e.shared ? sharedLevels : setupOf(e.name).levels;
+                        return (
+                          <EventRow key={e.name} template="220px minmax(0,1fr)">
+                            <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
+                            <MultiSelect
+                              label={e.shared ? "Roles for all events" : `Roles for ${e.name}`}
+                              placeholder="Select roles..."
+                              options={offeredRoles(levels).map((r) => ({ value: r.name, meta: `${r.people} users` }))}
+                              selected={e.shared ? sharedRoles : setupOf(e.name).roles}
+                              onChange={(roles) => (e.shared ? setSharedRoles(roles) : update(e.name, { roles }))}
+                            />
+                          </EventRow>
+                        );
+                      })}
+                    </EventTable>
+                  </div>
                 </>
               )}
 
