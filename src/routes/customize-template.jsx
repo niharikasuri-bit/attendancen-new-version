@@ -631,23 +631,13 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
-                  <EventTable
-                    columns={["Event", <span key="lv" className="flex items-center gap-1.5">{req("Boundary Level")} {BoundaryTip}</span>]}
-                    template="260px 360px"
-                  >
-                    {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => (
-                      <EventRow key={e.name} template="260px 360px">
-                        <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                        <MultiSelect
-                          label={e.shared ? "Boundary levels" : `Boundary levels for ${e.name}`}
-                          placeholder="Select boundary levels..."
-                          options={levelOptions}
-                          selected={e.shared ? sharedLevels : setupOf(e.name).levels}
-                          onChange={(levels) => (e.shared ? setSharedLevels(levels) : update(e.name, { levels }))}
-                        />
-                      </EventRow>
-                    ))}
-                  </EventTable>
+                  {/* One answer for every event, so a single field instead of a table. */}
+                  <div className="mt-5 w-[360px]">
+                    <div className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-foreground">
+                      {req("Boundary Level")} {BoundaryTip}
+                    </div>
+                    <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
+                  </div>
                 </>
               )}
 
