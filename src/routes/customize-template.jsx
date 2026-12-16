@@ -496,26 +496,19 @@ export default function CustomizeTemplate() {
                       ))}
                     </div>
                   )}
-                  {sameFreq && (single || freqMode) && (
-                    <div className={single ? "" : "mt-6 border-t border-border pt-6"}>
-                      <div className={`space-y-3 ${single ? "mt-4" : ""}`}>
-                        {FREQUENCIES.map((f) => (
-                          <button
-                            key={f.label}
-                            type="button"
-                            onClick={() => setShared((x) => ({ ...x, frequency: f.label }))}
-                            className={`flex w-full items-center gap-3 rounded-md border p-4 text-left transition-colors ${
-                              shared.frequency === f.label ? "border-primary bg-selected-bg" : "border-border bg-info-bg hover:border-muted-foreground/30"
-                            }`}
-                          >
-                            <RadioDot selected={shared.frequency === f.label} />
-                            <span>
-                              <span className="block text-sm font-bold text-heading">{f.label}</span>
-                              <span className="mt-1.5 inline-block rounded-xs bg-chip px-2 py-1 text-[11px] font-semibold text-heading">{f.chip}</span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                  {sameFreq && (
+                    <div className={single ? "" : "mt-6 border-t border-border"}>
+                      <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
+                        <EventRow template="220px minmax(0,1fr)">
+                          <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
+                          <ChoiceRow
+                            label="Times a day for all events"
+                            value={shared.frequency}
+                            onChange={(frequency) => setShared((x) => ({ ...x, frequency }))}
+                            options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label }))}
+                          />
+                        </EventRow>
+                      </EventTable>
                     </div>
                   )}
                   {!sameFreq && (
