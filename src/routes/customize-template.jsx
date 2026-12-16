@@ -557,10 +557,10 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   <EventTable
                     columns={["Event", <span key="lv" className="flex items-center gap-1.5">{req("Boundary level")} {BoundaryTip}</span>]}
-                    template="260px minmax(0,1fr)"
+                    template="260px 360px"
                   >
                     {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => (
-                      <EventRow key={e.name} template="260px minmax(0,1fr)">
+                      <EventRow key={e.name} template="260px 360px">
                         <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                         <MultiSelect
                           label={e.shared ? "Boundary levels" : `Boundary levels for ${e.name}`}
@@ -581,11 +581,11 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
                   {sameWhere && !single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable columns={["Event", req("Roles")]} template="260px minmax(0,1fr)">
+                    <EventTable columns={["Event", req("Roles")]} template="260px 360px">
                       {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const levels = e.shared ? sharedLevels : setupOf(e.name).levels;
                         return (
-                          <EventRow key={e.name} template="260px minmax(0,1fr)">
+                          <EventRow key={e.name} template="260px 360px">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <MultiSelect
                               label={e.shared ? "Roles for all events" : `Roles for ${e.name}`}
