@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -48,55 +48,49 @@ const MICROPLAN_ROLES = [
 const STEPS = [
   { id: "events", label: "Events" },
   { id: "where", label: "Boundaries" },
-  { id: "who", label: "Who Takes Part" },
+  { id: "who", label: "Roles" },
   { id: "marking", label: "Marking" },
-  { id: "sessions", label: "Sessions" },
-  { id: "confirm", label: "Confirm" },
+  { id: "sessions", label: "Times a Day" },
 ];
 
 const MAX_SESSIONS = 6;
 const newWhere = () => ({ levels: [], scope: "all", some: [] });
 const newEventSetup = () => ({ ...newWhere(), roles: [], face: true, sign: true, sessionCount: 1, record: true });
 
-const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
-const boundaries = (n) => `${n} ${n === 1 ? "boundary" : "boundaries"}`;
-/** "A", "A and B", "A, B and C". */
-const listText = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
 const lowestLevel = (levels) => levelOrder(levels).at(-1);
-const prettyDate = (iso) =>
-  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
-const dateRange = (e) => (e.from === e.to ? prettyDate(e.from) : `${prettyDate(e.from)} to ${prettyDate(e.to)}`);
+
 
 const whereDone = (w) => w.levels.length > 0 && (w.scope === "all" || w.some.length > 0);
-const whereText = (w) => `${levelOrder(w.levels).join(", ")} · ${w.scope === "all" ? "All boundaries" : `${boundaries(w.some.length)} at ${lowestLevel(w.levels)}`}`;
+
 /** Boundaries an event covers at one level: every one, or only those picked at the lowest level. */
 const boundariesAt = (w, level) => (w.scope === "some" && level === lowestLevel(w.levels) ? w.some.length : SAMPLE_AREAS[level].length);
-const boundaryCount = (w) => w.levels.reduce((sum, l) => sum + boundariesAt(w, l), 0);
 const offeredRoles = (w) => MICROPLAN_ROLES.filter((r) => w.levels.includes(r.level));
-/** One register for each boundary, at each picked level where a role taking part works. */
-function registerCount(s) {
-  const working = new Set(MICROPLAN_ROLES.filter((r) => s.roles.includes(r.name)).map((r) => r.level));
-  return s.levels.filter((l) => working.has(l)).reduce((sum, l) => sum + boundariesAt(s, l), 0);
-}
-const markingText = (s) => (s.face && s.sign ? "Face check and signature" : s.face ? "Face check" : s.sign ? "Signature" : "None");
 
-/** Segmented progress bar with the step names, so people always see where they are. */
+
+/** Numbered circles joined by a line: done steps show a tick, the current step is filled. */
 function Stepper({ current }) {
   return (
-    <nav aria-label="Progress" className="mt-5">
-      <p className="text-xs font-semibold text-muted-foreground">
-        Step {current + 1} of {STEPS.length}
-      </p>
-      <ol className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }}>
-        {STEPS.map((s, i) => (
-          <li key={s.id} aria-current={i === current ? "step" : undefined}>
-            <span className={`block h-1.5 rounded-full ${i <= current ? "bg-primary" : "bg-border"}`} />
-            <span className={`mt-1.5 block truncate text-xs ${i === current ? "font-bold text-heading" : i < current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-              {s.label}
-            </span>
-          </li>
-        ))}
+    <nav aria-label="Progress" className="mt-5 flex justify-center">
+      <ol className="flex items-start">
+        {STEPS.map((s, i) => {
+          const done = i < current;
+          const on = i === current;
+          return (
+            <li key={s.id} aria-current={on ? "step" : undefined} className="relative flex w-28 flex-col items-center">
+              {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${i <= current ? "bg-primary" : "bg-border"}`} />}
+              <span
+                className={`relative z-10 flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
+                  done || on ? "bg-primary text-primary-foreground" : "border-2 border-border bg-card text-muted-foreground"
+                }`}
+              >
+                {done ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : i + 1}
+                {done && <span className="sr-only">Done: </span>}
+              </span>
+              <span className={`mt-2 text-center text-sm ${on ? "font-bold text-heading" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
@@ -206,10 +200,7 @@ const YES_NO = [
   { value: false, label: "No" },
 ];
 
-/** What the system answers after each step: one plain line under the question. */
-function SystemLine({ children }) {
-  return <p className="mt-5 rounded-md bg-muted px-4 py-3 text-sm text-foreground">{children}</p>;
-}
+
 
 /** A table with one row per event, as on the Events question. */
 function EventTable({ columns, template, children }) {
@@ -360,7 +351,7 @@ export default function CustomizeTemplate() {
   };
 
   const next = () => {
-    if (step === "confirm") return confirm();
+    if (step === "sessions") return confirm();
     if (step === "where") {
       if (sameWhere && shared.levels.length === BOUNDARY_LEVELS.length && hasGeneratedRegisters()) return setExistsAlertOpen(true);
       // Roles can only come from the levels picked, so drop any that no longer fit.
@@ -377,7 +368,7 @@ export default function CustomizeTemplate() {
     setStepIndex((i) => i + 1);
   };
 
-  const unusedRoles = MICROPLAN_ROLES.filter((r) => !picked.some((e) => setupOf(e.name).roles.includes(r.name)));
+
 
   return (
     <AppShell>
@@ -403,8 +394,8 @@ export default function CustomizeTemplate() {
             <div className="rounded-lg border border-border bg-card px-8 py-6">
               {step === "events" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Which events does this campaign run?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose the events this campaign runs, then set the dates of each. Each event gets its own tab in the template.</p>
+                  <h2 className="text-2xl font-bold text-heading">Which events will you take attendance for?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Select each event and enter the dates it runs.</p>
                   <EventTable columns={["Event", "Start date", "End date"]} template="minmax(0,1fr) 180px 180px">
                     {events.map((e, i) => {
                       const set = (patch) => setEvents((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -426,11 +417,6 @@ export default function CustomizeTemplate() {
                       );
                     })}
                   </EventTable>
-                  {picked.length > 0 && (
-                    <SystemLine>
-                      {picked.length} of {events.length} events selected, so the template will have {plural(picked.length, "event tab")}.
-                    </SystemLine>
-                  )}
                 </>
               )}
 
@@ -439,32 +425,28 @@ export default function CustomizeTemplate() {
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
                   {picked.length > 1 && (
-                    <Field label="Boundaries for events" required>
+                    <Field label="Same boundaries for all events?" required>
                       <ChoiceRow
-                        label="Boundaries for events"
+                        label="Same boundaries for all events?"
                         value={mode}
                         onChange={setMode}
                         options={[
-                          { value: "same", label: "Same for all events" },
-                          { value: "different", label: "Different for each event" },
+                          { value: "same", label: "Yes, same for all events" },
+                          { value: "different", label: "No, different for each event" },
                         ]}
                       />
                     </Field>
                   )}
                   {sameWhere ? (
-                    <>
-                      <WhereFields where={shared} onChange={(patch) => setShared((w) => ({ ...w, ...patch }))} />
-                      {whereDone(shared) && <SystemLine>Every event covers {boundaries(boundaryCount(shared))}.</SystemLine>}
-                    </>
+                    <WhereFields where={shared} onChange={(patch) => setShared((w) => ({ ...w, ...patch }))} />
                   ) : (
-                    <EventTable columns={["Event", "Boundary level", "Boundaries", "Covers"]} template="200px minmax(0,1fr) minmax(0,1fr) 120px">
+                    <EventTable columns={["Event", "Boundary level", "Boundaries"]} template="200px minmax(0,1fr) minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
                         return (
-                          <EventRow key={e.name} template="200px minmax(0,1fr) minmax(0,1fr) 120px">
+                          <EventRow key={e.name} template="200px minmax(0,1fr) minmax(0,1fr)">
                             <span className="pt-2.5 text-sm font-semibold text-foreground">{e.name}</span>
                             <WhereFields compact name={e.name} where={s} onChange={(patch) => update(e.name, patch)} />
-                            <span className="pt-2.5 text-sm text-foreground">{whereDone(s) ? boundaries(boundaryCount(s)) : "–"}</span>
                           </EventRow>
                         );
                       })}
@@ -475,13 +457,13 @@ export default function CustomizeTemplate() {
 
               {step === "who" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Who takes part in each event?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose the roles in each event. Only roles from the microplan at the levels picked for that event are shown.</p>
-                  <EventTable columns={["Event", "Roles taking part", "Registers"]} template="200px minmax(0,1fr) 120px">
+                  <h2 className="text-2xl font-bold text-heading">Which roles take part in each event?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Select the roles that take part in each event. Only roles at the boundary levels you chose for that event are listed.</p>
+                  <EventTable columns={["Event", "Roles taking part"]} template="200px minmax(0,1fr)">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
                       return (
-                        <EventRow key={e.name} template="200px minmax(0,1fr) 120px">
+                        <EventRow key={e.name} template="200px minmax(0,1fr)">
                           <span className="pt-2.5 text-sm font-semibold text-foreground">{e.name}</span>
                           <MultiSelect
                             label={`Roles taking part in ${e.name}`}
@@ -490,23 +472,17 @@ export default function CustomizeTemplate() {
                             selected={s.roles}
                             onChange={(roles) => update(e.name, { roles })}
                           />
-                          <span className="pt-2.5 text-sm text-foreground">{s.roles.length ? registerCount(s) : "–"}</span>
                         </EventRow>
                       );
                     })}
                   </EventTable>
-                  {picked.every((e) => setupOf(e.name).roles.length) && unusedRoles.length > 0 && (
-                    <SystemLine>
-                      These roles take part in no event, so their {unusedRoles.reduce((n, r) => n + r.people, 0)} people will have no register: {listText(unusedRoles.map((r) => r.name))}.
-                    </SystemLine>
-                  )}
                 </>
               )}
 
               {step === "marking" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">How is attendance marked in each event?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose face check, signature or both for each event. Every session of the event uses it.</p>
+                  <h2 className="text-2xl font-bold text-heading">How will workers confirm their attendance in each event?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose whether workers confirm with a face check, a signature, or both.</p>
                   <EventTable columns={["Event", "Face check", "Signature"]} template="200px minmax(0,1fr) minmax(0,1fr)">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
@@ -524,9 +500,9 @@ export default function CustomizeTemplate() {
 
               {step === "sessions" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">How many sessions does each event have?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Enter the number of sessions in a day for each event, and choose whether check-in and check-out times are recorded.</p>
-                  <EventTable columns={["Event", "Number of sessions", "Record check-in and check-out"]} template="200px 200px minmax(0,1fr)">
+                  <h2 className="text-2xl font-bold text-heading">How many times a day is attendance taken in each event?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Enter how many times a day workers are marked present or absent, and choose whether to record the time they check in and check out.</p>
+                  <EventTable columns={["Event", "Times a day", "Record check-in and check-out times?"]} template="200px 200px minmax(0,1fr)">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
                       return (
@@ -536,12 +512,12 @@ export default function CustomizeTemplate() {
                             type="number"
                             min={1}
                             max={MAX_SESSIONS}
-                            aria-label={`Number of sessions for ${e.name}`}
+                            aria-label={`Times a day for ${e.name}`}
                             value={Number.isNaN(s.sessionCount) ? "" : s.sessionCount}
                             onChange={(ev) => update(e.name, { sessionCount: ev.target.value === "" ? NaN : Number(ev.target.value) })}
                             className={inputClass}
                           />
-                          <ChoiceRow label={`Record check-in and check-out for ${e.name}`} value={s.record} onChange={(record) => update(e.name, { record })} options={YES_NO} />
+                          <ChoiceRow label={`Record check-in and check-out times for ${e.name}`} value={s.record} onChange={(record) => update(e.name, { record })} options={YES_NO} />
                         </EventRow>
                       );
                     })}
@@ -550,52 +526,6 @@ export default function CustomizeTemplate() {
                 </>
               )}
 
-              {step === "confirm" && (
-                <>
-                  <h2 className="text-2xl font-bold text-heading">Confirm setup</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Every step is answered. Check the setup for each event, then confirm. You can change any answer until a billing period starts.</p>
-                  <div className="mt-5 overflow-x-auto rounded-md border border-border">
-                    <table className="w-full min-w-[900px] text-left text-sm">
-                      <thead className="bg-muted text-xs font-bold text-foreground">
-                        <tr>
-                          {["Event", "Dates", "Where", "Who takes part", "Marking", "Sessions", "Registers"].map((h) => (
-                            <th key={h} className="px-4 py-2.5 font-bold">
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {picked.map((e) => {
-                          const s = setupOf(e.name);
-                          return (
-                            <tr key={e.name} className="border-t border-border align-top">
-                              <td className="px-4 py-3 font-semibold text-foreground">{e.name}</td>
-                              <td className="px-4 py-3 text-foreground">{dateRange(e)}</td>
-                              <td className="px-4 py-3 text-foreground">{whereText(s)}</td>
-                              <td className="px-4 py-3 text-foreground">{s.roles.join(", ")}</td>
-                              <td className="px-4 py-3 text-foreground">{markingText(s)}</td>
-                              <td className="px-4 py-3 text-foreground">
-                                {s.sessionCount}
-                                <span className="block text-xs text-muted-foreground">{s.record ? "Check-in and check-out recorded" : "Check-in and check-out not recorded"}</span>
-                              </td>
-                              <td className="px-4 py-3 text-foreground">{registerCount(s)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <SystemLine>
-                    One template with {plural(picked.length, "event tab")}.
-                    {unusedRoles.length > 0 && (
-                      <span className="mt-1 block text-muted-foreground">
-                        These roles take part in no event, so their {unusedRoles.reduce((n, r) => n + r.people, 0)} people will have no register: {listText(unusedRoles.map((r) => r.name))}.
-                      </span>
-                    )}
-                  </SystemLine>
-                </>
-              )}
             </div>
           </div>
         </div>
@@ -612,7 +542,7 @@ export default function CustomizeTemplate() {
           </Link>
         )}
         <button disabled={!canContinue} onClick={next} className={primaryButtonClass}>
-          {step === "confirm" ? "Confirm Setup" : step === "sessions" ? "Review Setup" : "Next"}
+          {step === "sessions" ? "Review Template" : "Next"}
         </button>
       </FlowFooter>
       <Dialog open={existsAlertOpen} onOpenChange={setExistsAlertOpen}>
