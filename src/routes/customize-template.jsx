@@ -80,7 +80,6 @@ const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r
 
 /** "Same for all events" checkboxes, ticked by default, like "same as current address" on forms. */
 const SAME_LABEL = {
-  where: "Use the same boundary levels for all events",
   who: "Use the same roles for all events",
   sessions: "Use the same number of times for all events",
   record: "Use the same check-in and check-out times for all events",
@@ -492,12 +491,10 @@ export default function CustomizeTemplate() {
     }),
   );
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
-  // Boundaries and times a day can be the same for every event or set per event.
-  const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? "same");
-  const [sharedLevels, setSharedLevels] = useState(() => (first?.whereMode === "same" ? first.levels : []));
-  // Roles belong to boundary levels, so "same roles" is only offered when boundaries are the same.
+  // Boundary levels are asked once for the whole template: every register belongs to one boundary at these levels.
+  const [sharedLevels, setSharedLevels] = useState(() => first?.levels ?? []);
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
-  const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode === "same" ? first.roles : []));
+  const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode !== "different" ? first?.roles ?? [] : []));
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
   const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: "Once a day" }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
@@ -508,8 +505,10 @@ export default function CustomizeTemplate() {
   const step = STEPS[stepIndex].id;
   const picked = events.filter((e) => e.picked);
   const single = picked.length < 2;
-  const sameWhere = single || whereMode === "same";
-  const sameRoles = single || (sameWhere && rolesMode === "same");
+  // Boundary levels are one answer for all events. Roles come from those levels, so they can be the same
+  // for every event (ticked by default) or set per event.
+  const sameWhere = true;
+  const sameRoles = single || rolesMode === "same";
   const sameFreq = single || freqMode === "same";
   // One marking window for all events only makes sense when every event has the same number of sessions.
   const sameRecord = single || (sameFreq && recordMode === "same");
@@ -632,7 +631,6 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
-                  {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   <EventTable
                     columns={["Event", <span key="lv" className="flex items-center gap-1.5">{req("Boundary Level")} {BoundaryTip}</span>]}
                     template="260px 360px"
@@ -657,7 +655,7 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Whose attendance is taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Pick the roles whose attendance is recorded at each event.</p>
-                  {sameWhere && !single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
+                  {!single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
                   <div>
                     <EventTable columns={["Event", req("Roles")]} template="260px 360px">
                       {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
