@@ -450,15 +450,16 @@ function SameCheckbox({ label, checked, onChange }) {
 }
 
 /** On/off switch for a yes-or-no setting. */
-function Switch({ checked, onChange, label }) {
+function Switch({ checked, onChange, label, locked = false }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      onClick={() => onChange(!checked)}
-      className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
+      aria-disabled={locked || undefined}
+      onClick={() => !locked && onChange(!checked)}
+      className={`flex items-center gap-2.5 text-sm font-semibold text-foreground ${locked ? "cursor-not-allowed" : ""}`}
     >
       <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${checked ? "bg-[#C84C0E]" : "bg-[#B1B4B6]"}`}>
         <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5.5" : "translate-x-0.5"}`} />
@@ -677,8 +678,9 @@ export default function CustomizeTemplate() {
                       return (
                         <EventRow key={e.name} template="260px 170px 170px">
                           <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                          <Switch label={`Face check for ${e.name}`} checked={s.face} onChange={(face) => update(e.name, { face })} />
-                          <Switch label={`Signature for ${e.name}`} checked={s.sign} onChange={(sign) => update(e.name, { sign })} />
+                          {/* At least one check stays on: turning one off locks the other on. */}
+                          <Switch label={`Face check for ${e.name}`} checked={s.face} locked={!s.sign} onChange={(face) => update(e.name, { face })} />
+                          <Switch label={`Signature for ${e.name}`} checked={s.sign} locked={!s.face} onChange={(sign) => update(e.name, { sign })} />
                         </EventRow>
                       );
                     })}
@@ -740,12 +742,12 @@ export default function CustomizeTemplate() {
                             {twice && <span className="self-center">Session</span>}
                             <div className={`${inBlock} content-center`}>
                               <span>Check-in</span>
-                              {req("Opens")}
-                              {req("Closes")}
+                              {req("Check-in opens")}
+                              {req("Check-in closes")}
                             </div>
                             <div className={`${outBlock} content-center`}>
                               <span>Check-out</span>
-                              {req("Who records it")}
+                              {req("Who records check-out")}
                             </div>
                             <span />
                           </div>

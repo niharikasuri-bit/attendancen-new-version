@@ -174,8 +174,14 @@
 }
 
 /* The chosen option in a DIGIT dropdown list: orange background, white text (DS dropdown). */
-.digit-dropdown-item.is-selected {
+.digit-dropdown-item.is-selected,
+.digit-dropdown-item.is-selected:hover,
+.digit-dropdown-item.is-selected:focus,
+.digit-dropdown-item.is-selected:focus-visible {
   background: #c84c0e !important;
+  background-color: #c84c0e !important;
+  /* The library's hover rule is !important inside its layer, which wins; it reads this variable, so set it here. */
+  --digitv2-lightTheme-primary-bg: #c84c0e;
 }
 .digit-dropdown-item.is-selected,
 .digit-dropdown-item.is-selected * {
