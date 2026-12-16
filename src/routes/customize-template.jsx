@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
-import { Checkbox, RadioCard, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
+import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
@@ -59,23 +59,13 @@ const timesDone = (t) => !!t.checkIn && !!t.checkOut && t.checkOut > t.checkIn;
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
 const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r.level));
 
-/** "Different for each event" or "Same for all events", in the user-mapping enrollment pattern. */
-const WHERE_SCOPE = [
-  { value: "same", label: "Same boundary levels for all events", text: "Choose one set of boundary levels that applies to every event." },
-  { value: "different", label: "Different boundary levels for each event", text: "Choose the boundary levels for each event separately." },
-];
-const ROLE_SCOPE = [
-  { value: "same", label: "Same roles for all events", text: "Choose one set of roles that applies to every event." },
-  { value: "different", label: "Different roles for each event", text: "Choose the roles for each event separately." },
-];
-const FREQ_SCOPE = [
-  { value: "same", label: "Same number of times for all events", text: "Choose one option that applies to every event." },
-  { value: "different", label: "Different number of times for each event", text: "Choose how many times a day attendance is taken for each event separately." },
-];
-const RECORD_SCOPE = [
-  { value: "same", label: "Same times for all events", text: "Enter one check-in and check-out time that applies to every event." },
-  { value: "different", label: "Different times for each event", text: "Enter the check-in and check-out time for each event separately." },
-];
+/** "Same for all events" checkboxes, ticked by default, like "same as current address" on forms. */
+const SAME_LABEL = {
+  where: "Use the same boundary levels for all events",
+  who: "Use the same roles for all events",
+  sessions: "Use the same number of times for all events",
+  record: "Use the same check-in and check-out times for all events",
+};
 
 /**
  * Numbered circles joined by lines, edge to edge with the question box (colours and sizes from the DS Stepper):
@@ -221,8 +211,8 @@ function EventTable({ columns, template, children }) {
   return (
     <div className="mt-5 rounded-md border border-border">
       <div className="grid gap-4 rounded-t-md bg-muted px-4 py-2.5 text-xs font-bold text-foreground" style={{ gridTemplateColumns: template }}>
-        {columns.map((c) => (
-          <span key={c}>{c}</span>
+        {columns.map((c, i) => (
+          <span key={i}>{c}</span>
         ))}
       </div>
       {children}
@@ -237,6 +227,16 @@ function EventRow({ template, children }) {
   );
 }
 
+
+/** A "same for all events" checkbox: ticked = one row for all events, unticked = a row per event. */
+function SameCheckbox({ label, checked, onChange }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="mt-4 flex items-center gap-3 text-left">
+      <Checkbox checked={checked} size="size-4.5" />
+      <span className="text-sm font-semibold text-foreground">{label}</span>
+    </button>
+  );
+}
 
 /** On/off switch for a yes-or-no setting. */
 function Switch({ checked, onChange, label }) {
@@ -387,11 +387,11 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Which events should the attendance template include?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Select the events and enter the dates each one runs.</p>
-                  <EventTable columns={["Event", "Start date", "End date"]} template="minmax(0,1fr) 170px 170px">
+                  <EventTable columns={["Event", "Start date", "End date"]} template="260px 170px 170px">
                     {events.map((e, i) => {
                       const set = (patch) => setEvents((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
                       return (
-                        <EventRow key={e.name} template="minmax(0,1fr) 170px 170px">
+                        <EventRow key={e.name} template="260px 170px 170px">
                           <button type="button" onClick={() => set({ picked: !e.picked })} className="flex items-center gap-3 self-center text-left">
                             <Checkbox checked={e.picked} size="size-4.5" />
                             <span className="text-sm font-semibold text-foreground">{e.name}</span>
@@ -417,38 +417,24 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
-                  {!single && (
-                    <div className="mt-4 space-y-3">
-                      {WHERE_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={whereMode === o.value} onSelect={() => setWhereMode(o.value)} align="center" />
-                      ))}
-                    </div>
-                  )}
-                  {sameWhere && (single || whereMode) && (
-                    <div className={single ? "" : "mt-6 border-t border-border pt-1"}>
-                      <Field label="Boundary level" required tip={BoundaryTip}>
-                        <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
-                      </Field>
-                    </div>
-                  )}
-                  {!sameWhere && (
-                    <div className="mt-6 border-t border-border">
-                    <EventTable columns={["Event", "Boundary level"]} template="220px minmax(0,1fr)">
-                      {picked.map((e) => (
-                        <EventRow key={e.name} template="220px minmax(0,1fr)">
-                          <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                          <MultiSelect
-                            label={`Boundary levels for ${e.name}`}
-                            placeholder="Select boundary levels..."
-                            options={levelOptions}
-                            selected={setupOf(e.name).levels}
-                            onChange={(levels) => update(e.name, { levels })}
-                          />
-                        </EventRow>
-                      ))}
-                    </EventTable>
-                    </div>
-                  )}
+                  {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
+                  <EventTable
+                    columns={["Event", <span key="lv" className="flex items-center gap-1.5">Boundary level {BoundaryTip}</span>]}
+                    template="220px minmax(0,1fr)"
+                  >
+                    {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => (
+                      <EventRow key={e.name} template="220px minmax(0,1fr)">
+                        <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
+                        <MultiSelect
+                          label={e.shared ? "Boundary levels" : `Boundary levels for ${e.name}`}
+                          placeholder="Select boundary levels..."
+                          options={levelOptions}
+                          selected={e.shared ? sharedLevels : setupOf(e.name).levels}
+                          onChange={(levels) => (e.shared ? setSharedLevels(levels) : update(e.name, { levels }))}
+                        />
+                      </EventRow>
+                    ))}
+                  </EventTable>
                 </>
               )}
 
@@ -456,14 +442,8 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Whose attendance is taken in each event?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
-                  {sameWhere && !single && (
-                    <div className="mt-4 space-y-3">
-                      {ROLE_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={rolesMode === o.value} onSelect={() => setRolesMode(o.value)} align="center" />
-                      ))}
-                    </div>
-                  )}
-                  <div className={sameWhere && !single ? "mt-6 border-t border-border" : ""}>
+                  {sameWhere && !single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
+                  <div>
                     <EventTable columns={["Event", "Roles"]} template="220px minmax(0,1fr)">
                       {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const levels = e.shared ? sharedLevels : setupOf(e.name).levels;
@@ -508,15 +488,9 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">How many times a day is attendance taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose how many times a day workers are marked present or absent.</p>
-                  {!single && (
-                    <div className="mt-4 space-y-3">
-                      {FREQ_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={freqMode === o.value} onSelect={() => setFreqMode(o.value)} align="center" />
-                      ))}
-                    </div>
-                  )}
+                  {!single && <SameCheckbox label={SAME_LABEL.sessions} checked={freqMode === "same"} onChange={(on) => setFreqMode(on ? "same" : "different")} />}
                   {sameFreq && (
-                    <div className={single ? "" : "mt-6 border-t border-border"}>
+                    <div>
                       <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
                         <EventRow template="220px minmax(0,1fr)">
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
@@ -531,7 +505,7 @@ export default function CustomizeTemplate() {
                     </div>
                   )}
                   {!sameFreq && (
-                    <div className="mt-6 border-t border-border">
+                    <div>
                     <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
@@ -557,21 +531,15 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">What are the check-in and check-out times?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Enter the time workers check in and the time they check out.</p>
-                  {!single && (
-                    <div className="mt-4 space-y-3">
-                      {RECORD_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={recordMode === o.value} onSelect={() => setRecordMode(o.value)} align="center" />
-                      ))}
-                    </div>
-                  )}
-                  <div className={single ? "" : "mt-6 border-t border-border"}>
-                    <EventTable columns={["Event", "Check-in time", "Check-out time"]} template="minmax(0,1fr) 170px 170px">
+                  {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
+                  <div>
+                    <EventTable columns={["Event", "Check-in time", "Check-out time"]} template="260px 170px 170px">
                       {(sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const t = e.shared ? sharedTimes : setupOf(e.name);
                         const set = (patch) => (e.shared ? setSharedTimes((x) => ({ ...x, ...patch })) : update(e.name, patch));
                         const suffix = e.shared ? "for all events" : `for ${e.name}`;
                         return (
-                          <EventRow key={e.name} template="minmax(0,1fr) 170px 170px">
+                          <EventRow key={e.name} template="260px 170px 170px">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <input type="time" aria-label={`Check-in time ${suffix}`} value={t.checkIn} onChange={(ev) => set({ checkIn: ev.target.value })} className={dateClass} />
                             <input type="time" aria-label={`Check-out time ${suffix}`} value={t.checkOut} onChange={(ev) => set({ checkOut: ev.target.value })} className={dateClass} />
