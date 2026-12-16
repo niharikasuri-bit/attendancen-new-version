@@ -172,3 +172,12 @@
 .digit-dropdown-select:not(.digit-dropdown-select-active) {
   border-color: #505a5f;
 }
+
+/* The chosen option in a DIGIT dropdown list: orange background, white text (DS dropdown). */
+.digit-dropdown-item.is-selected {
+  background: #c84c0e !important;
+}
+.digit-dropdown-item.is-selected,
+.digit-dropdown-item.is-selected * {
+  color: #fff !important;
+}

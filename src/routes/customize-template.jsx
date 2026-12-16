@@ -66,7 +66,8 @@ const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out can each be switched off. Check-in has an opening and closing time; check-out says who records it.
 const full = (w) => ({ ...emptyWindow(), ...w });
 const closesEarly = (raw) => { const w = full(raw); return w.checkIn && !!w.opens && !!w.closes && w.closes <= w.opens; };
-const windowDone = (raw) => { const w = full(raw); return (w.checkIn || w.checkOut) && (!w.checkIn || (!!w.opens && !!w.closes && !closesEarly(w))) && (!w.checkOut || !!w.recorder); };
+// With check-in off the session is not recorded at all, so check-out is off too and nothing else is asked.
+const windowDone = (raw) => { const w = full(raw); return !w.checkIn || (!!w.opens && !!w.closes && !closesEarly(w) && (!w.checkOut || !!w.recorder)); };
 const windowsDone = (windows, count) => windows.slice(0, count).every(windowDone);
 
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
@@ -187,11 +188,38 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
   );
 }
 
+// The DIGIT dropdown list does not mark the chosen option, so tag it here: the open list belongs to the
+// dropdown last clicked or focused, and the item whose name matches that dropdown's value gets "is-selected".
+const digitValues = new Map();
+let digitOpenId = null;
+if (typeof window !== "undefined" && !window.__digitSelectedObserver) {
+  // Remember which DIGIT dropdown was last clicked or focused; its list is the one that opens.
+  const track = (e) => {
+    const input = e.target.closest?.(".digit-dropdown-employee-select-wrap")?.querySelector("input");
+    if (input) digitOpenId = input.id;
+  };
+  document.addEventListener("pointerdown", track, true);
+  document.addEventListener("focusin", track, true);
+  window.__digitSelectedObserver = new MutationObserver(() => {
+    const menu = document.getElementById("jk-dropdown-unique");
+    const id = digitOpenId;
+    if (!menu || !digitValues.has(id)) return;
+    const value = digitValues.get(id);
+    menu.querySelectorAll(".digit-dropdown-item").forEach((item) => {
+      const name = (item.querySelector(".main-option") ?? item).textContent.trim();
+      item.classList.toggle("is-selected", !!value && (name === value || name.startsWith(value)));
+    });
+  });
+  window.__digitSelectedObserver.observe(document.body, { childList: true, subtree: true });
+}
+
 /** DIGIT dropdown for one choice from a list of plain strings. */
 function DigitSelect({ label, options, value, onChange, width }) {
   // Options are plain strings, or { name, description } to show a second line in the list.
   const items = options.map((o) => (typeof o === "string" ? { code: o, name: o } : { code: o.name, ...o }));
   const described = items.some((o) => o.description);
+  const inputId = label.replace(/\W+/g, "-");
+  digitValues.set(inputId, value);
   return (
     <div style={{ width }} aria-label={label} role="group">
       <DigitDropdown
@@ -204,7 +232,7 @@ function DigitSelect({ label, options, value, onChange, width }) {
         isSearchable={false}
         variant={described ? "nestedtextdropdown" : undefined}
         name={label}
-        id={label.replace(/\W+/g, "-")}
+        id={inputId}
       />
     </div>
   );
@@ -258,10 +286,15 @@ function MultiSelect({ label, placeholder, options, selected, onChange, selectAl
             </button>
           )}
           {options.map((o) => (
-            <button key={o.value} type="button" onClick={() => toggle(o.value)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted">
-              <Checkbox checked={selected.includes(o.value)} size="size-4.5" />
-              <span className="text-sm font-semibold text-foreground">{o.value}</span>
-              {o.meta && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{o.meta}</span>}
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => toggle(o.value)}
+              className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${selected.includes(o.value) ? "bg-[#C84C0E] text-white" : "hover:bg-muted"}`}
+            >
+              <Checkbox checked={selected.includes(o.value)} inverse={selected.includes(o.value)} size="size-4.5" />
+              <span className={`text-sm font-semibold ${selected.includes(o.value) ? "text-white" : "text-foreground"}`}>{o.value}</span>
+              {o.meta && <span className={`ml-auto shrink-0 text-xs ${selected.includes(o.value) ? "text-white" : "text-muted-foreground"}`}>{o.meta}</span>}
             </button>
           ))}
         </div></div>
@@ -347,9 +380,11 @@ function EventRow({ template, children }) {
 
 /** A "same for all events" checkbox: ticked = one row for all events, unticked = a row per event. */
 /** Fills the cells of a switched-off check-in or check-out, so the row never looks half empty. */
-function NotRecorded({ what }) {
+function NotRecorded({ what, full = false }) {
   return (
-    <span className="col-span-full col-start-2 flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]">{what} not recorded</span>
+    <span className={`${full ? "col-span-full" : "col-span-full col-start-2"} flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]`}>
+      {full ? "Not recorded, because check-in is off" : `${what} not recorded`}
+    </span>
   );
 }
 
@@ -657,7 +692,7 @@ export default function CustomizeTemplate() {
               {step === "record" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">For each session, turn on check-in and check-out as needed. Set when check-in opens and closes, and who records check-out.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">For each session, set when check-in opens and closes, and who records check-out. Turning off check-in means the session is not recorded.</p>
                   {!single && sameFreq && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
@@ -666,8 +701,8 @@ export default function CustomizeTemplate() {
                       const twice = targets.some((e) => countOf(e) > 1);
                       const lead = twice ? "150px 90px" : "150px";
                       const cols = `${lead} auto auto minmax(0,1fr)`;
-                      const inBlock = "grid grid-cols-[76px_120px_120px] items-center gap-x-3 gap-y-1 py-2.5";
-                      const outBlock = "grid grid-cols-[76px_270px] items-center gap-x-3 gap-y-1 border-l border-border py-2.5 pl-6";
+                      const inBlock = "grid grid-cols-[112px_120px_120px] items-center gap-x-3 gap-y-1 py-2.5";
+                      const outBlock = "grid grid-cols-[120px_250px] items-center gap-x-3 gap-y-1 border-l border-border py-2.5 pl-6";
                       return (
                         <div className="mt-5 rounded-md border border-border">
                           <div className="grid items-stretch gap-x-6 rounded-t-md bg-muted px-4 text-xs font-bold text-foreground" style={{ gridTemplateColumns: cols }}>
@@ -675,13 +710,13 @@ export default function CustomizeTemplate() {
                             {twice && <span className="self-center">Session</span>}
                             <div className={`${inBlock} content-center`}>
                               <span className="col-span-3 text-sm text-foreground">Check-in</span>
-                              <span className="font-normal text-[#505A5F]">Record</span>
+                              <span className="font-normal text-[#505A5F]">Record check-in</span>
                               {req("Opens")}
                               {req("Closes")}
                             </div>
                             <div className={`${outBlock} content-center`}>
                               <span className="col-span-2 text-sm text-foreground">Check-out</span>
-                              <span className="font-normal text-[#505A5F]">Record</span>
+                              <span className="font-normal text-[#505A5F]">Record check-out</span>
                               {req("Who records it")}
                             </div>
                             <span />
@@ -710,7 +745,7 @@ export default function CustomizeTemplate() {
                                     </span>
                                   )}
                                   <div className={inBlock}>
-                                    <Switch label={`Record check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
+                                    <Switch label={`Record check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, checkIn ? { checkIn, checkOut: true } : { checkIn, checkOut: false })} />
                                     {w.checkIn ? (
                                       <>
                                         <DigitSelect label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} />
@@ -721,8 +756,10 @@ export default function CustomizeTemplate() {
                                     )}
                                   </div>
                                   <div className={outBlock}>
-                                    <Switch label={`Record check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
-                                    {w.checkOut ? (
+                                    {w.checkIn ? <Switch label={`Record check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} /> : null}
+                                    {!w.checkIn ? (
+                                      <NotRecorded what="Session" full />
+                                    ) : w.checkOut ? (
                                       <DigitSelect label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} />
                                     ) : (
                                       <NotRecorded what="Check-out" />
@@ -742,7 +779,6 @@ export default function CustomizeTemplate() {
                     return (
                       <>
                         {all.some(closesEarly) && <p className="mt-3 text-sm text-destructive">Check-in must close after it opens.</p>}
-                        {all.map(full).some((w) => !w.checkIn && !w.checkOut) && <p className="mt-3 text-sm text-destructive">Turn on check-in, check-out, or both for each session.</p>}
                       </>
                     );
                   })()}

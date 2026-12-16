@@ -6,16 +6,16 @@ export const backButtonClass =
 export const primaryButtonClass =
   "rounded-md bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50";
 
-export function Checkbox({ checked, indeterminate = false, size = "size-4" }) {
+export function Checkbox({ checked, indeterminate = false, size = "size-4", inverse = false }) {
   // DS checkbox: white box, #505A5F border when off; #C84C0E border + tick (or inner square) when on.
   const on = checked || indeterminate;
   return (
     <span
-      className={`flex ${size} shrink-0 items-center justify-center rounded-[2px] border-2 bg-white ${
-        on ? "border-[#C84C0E] text-[#C84C0E]" : "border-[#505A5F]"
+      className={`flex ${size} shrink-0 items-center justify-center rounded-[2px] border-2 ${
+        inverse ? "border-white bg-transparent text-white" : on ? "border-[#C84C0E] bg-white text-[#C84C0E]" : "border-[#505A5F] bg-white"
       }`}
     >
-      {checked ? <Check className="size-[80%]" strokeWidth={2.5} /> : indeterminate && <span className="size-1/2 bg-[#C84C0E]" />}
+      {checked ? <Check className="size-[80%]" strokeWidth={2.5} /> : indeterminate && <span className={`size-1/2 ${inverse ? "bg-white" : "bg-[#C84C0E]"}`} />}
     </span>
   );
 }

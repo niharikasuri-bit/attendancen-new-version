@@ -336,6 +336,8 @@ function eventColumns(event) {
     { code: REGISTER_ID, label: "Register ID", width: 22, group: "Register" },
     { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45, group: "Where" },
     ...setup.sessions.flatMap((x, i) => {
+      // A session with check-in off is not recorded, so it has no columns.
+      if (x.checkIn === false) return [];
       const group = `${x.name}${x.checkIn !== false && x.opens && x.closes ? ` · ${x.opens} to ${x.closes}` : ""}`;
       return [
         ...(x.checkIn !== false ? [{ code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group }] : []),
