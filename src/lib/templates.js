@@ -272,7 +272,7 @@ export const REGISTER_COLUMN_GUIDE = {
 export const REGISTER_COLUMN_GROUPS = [
   { pattern: /^(State|LGA|Ward|Settlement)( – .+)?$/, label: "Where", help: "From your setup: the boundary of this register." },
   { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
-  { pattern: / · Check-(in|out)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled while marking." },
+  { pattern: / · (Check-in|Check-out|Present or Absent)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled while marking." },
   { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "system", help: "Filled by the app while marking." },
   {
     pattern: /^(Country|Province|District|Administrative Post|Locality|Village)$/,
@@ -340,12 +340,16 @@ function eventColumns(event) {
     { code: EVENT_NAME, label: "Event", width: 22 },
     { code: EVENT_DATES, label: "Dates", width: 20 },
     ...setup.sessions.flatMap((x, i) => [
-      { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} (${x.in}–${x.out}) · Check-in`, width: 30 },
-      { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} (${x.in}–${x.out}) · Check-out`, width: 30 },
+      ...(setup.record === false
+        ? [{ code: SESSION_CODE(i, "STATUS"), label: `${x.name} · Present or Absent`, width: 26 }]
+        : [
+            { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 22 },
+            { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 22 },
+          ]),
       ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, width: 22 }] : []),
       ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 18 }] : []),
     ]),
-    { code: TOTAL_HOURS, label: "Total hours", width: 14 },
+    ...(setup.record === false ? [] : [{ code: TOTAL_HOURS, label: "Total hours", width: 14 }]),
     { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
@@ -362,7 +366,7 @@ function eventInstructions(events) {
     "1. There is one tab for each event, with one row for each register.",
     "2. The boundary, Event and Dates columns are filled in from your setup and cannot be changed.",
     "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
-    "4. Check-in and Check-out are empty now. They are filled while marking.",
+    "4. Check-in and Check-out (or Present or Absent, where times are not recorded) are empty now. They are filled while marking.",
     "5. Face, Sign and Total hours are filled by the app while marking.",
     "6. Upload the file back to the system to create the registers.",
   ].join("\n");
