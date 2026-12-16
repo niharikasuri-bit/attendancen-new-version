@@ -618,7 +618,7 @@ export default function CustomizeTemplate() {
                             </>
                           ) : (
                             <span className="col-span-2 self-center">
-                              <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not used in this campaign</span>
+                              <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not in this template</span>
                             </span>
                           )}
                         </EventRow>
