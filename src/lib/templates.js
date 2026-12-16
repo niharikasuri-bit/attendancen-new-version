@@ -339,6 +339,11 @@ function eventAreas(setup) {
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
 const eventDates = (e) => (e.from === e.to ? shortDate(e.from) : `${shortDate(e.from)} to ${shortDate(e.to)}`);
 
+/** Who records check-out, as shown under the Check-out column. */
+const recorderNote = (recorder) =>
+  recorder === "No one" ? "No one records it; check-in closing time is used" : recorder ? `Recorded by ${recorder}` : undefined;
+const rolesLine = (setup) => (setup.roles?.length ? `Attendance taken for: ${setup.roles.join(", ")}` : "");
+
 function eventColumns(event) {
   const { setup } = event;
   const levels = LEVEL_ORDER.filter((l) => setup.levels.includes(l));
@@ -351,7 +356,7 @@ function eventColumns(event) {
       const group = `${x.name}${x.checkIn !== false && x.opens && x.closes ? ` · ${x.opens} to ${x.closes}` : ""}`;
       return [
         ...(x.checkIn !== false ? [{ code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group }] : []),
-        ...(x.checkOut !== false ? [{ code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 14, group }] : []),
+        ...(x.checkOut !== false ? [{ code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, note: recorderNote(x.recorder), width: 14, group }] : []),
         ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, note: "accuracy, PIN fallback, successful attempts", width: 30, group }] : []),
         ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 12, group }] : []),
       ];
@@ -368,7 +373,13 @@ function eventInstructions(events) {
     "Instructions for filling the Attendance Register template:",
     "",
     "Your events:",
-    ...events.map((e) => `• ${e.name}: ${eventDates(e)} · ${e.setup.sessions.length} ${e.setup.sessions.length === 1 ? "session" : "sessions"}`),
+    ...events.flatMap((e) => [
+      `• ${e.name}: ${eventDates(e)} · ${e.setup.sessions.length} ${e.setup.sessions.length === 1 ? "session" : "sessions"}`,
+      ...(e.setup.roles?.length ? [`   ${rolesLine(e.setup)}`] : []),
+      ...e.setup.sessions.flatMap((x) =>
+        x.checkIn !== false && x.checkOut !== false && x.recorder ? [`   ${x.name} check-out: ${recorderNote(x.recorder)}`] : [],
+      ),
+    ]),
     "",
     "1. There is one tab for each event, with one row for each register.",
     "2. The boundary column is filled in from your setup and cannot be changed.",
@@ -402,6 +413,9 @@ function buildEventTemplate(events) {
         const columns = eventColumns(e);
         return {
           name: e.name.slice(0, 31),
+          // Shown in the preview: the event's dates beside its tab, and whose attendance it takes above the table.
+          tabNote: eventDates(e),
+          caption: rolesLine(e.setup),
           columns,
           rows: areasByEvent[ei].map((a) => {
             const row = columns.map(() => null);
