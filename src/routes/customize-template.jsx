@@ -53,14 +53,19 @@ const STEPS = [
   { id: "record", label: "Marking Window" },
 ];
 
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 const emptyWindow = () => ({ opens: "", closes: "", outOpens: "", outCloses: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
 const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, windows: emptyWindows() });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out each have a window: it opens, then closes. Check-out opens once check-in has closed.
-const closesEarly = (w) => !!w.opens && !!w.closes && w.closes <= w.opens;
-const outOpensEarly = (w) => !!w.closes && !!w.outOpens && w.outOpens < w.closes;
-const outClosesEarly = (w) => !!w.outOpens && !!w.outCloses && w.outCloses <= w.outOpens;
+// A closing time is optional: "No closing time" keeps check-in or check-out open for the rest of the day.
+const NO_CLOSE = "No closing time";
+const CLOSE_OPTIONS = [NO_CLOSE, ...TIMES];
+const isTime = (v) => !!v && v !== NO_CLOSE;
+const closesEarly = (w) => !!w.opens && isTime(w.closes) && w.closes <= w.opens;
+const outOpensEarly = (w) => !!w.outOpens && (isTime(w.closes) ? w.outOpens < w.closes : !!w.opens && w.outOpens <= w.opens);
+const outClosesEarly = (w) => !!w.outOpens && isTime(w.outCloses) && w.outCloses <= w.outOpens;
 const windowDone = (w) => !!w?.opens && !!w.closes && !!w.outOpens && !!w.outCloses && !closesEarly(w) && !outOpensEarly(w) && !outClosesEarly(w);
 const windowsDone = (windows, count) => windows.slice(0, count).every(windowDone);
 
@@ -118,7 +123,6 @@ function Stepper({ current }) {
 }
 
 /** Dropdown with a checkbox for each option and an optional Select All row. */
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 
 /** Single-choice dropdown in the same style as the boundary and role dropdowns; opens downward. */
 function Select({ label, placeholder = "Select", options, value, onChange }) {
@@ -131,7 +135,8 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
     // Long lists (times) start at the chosen value, or at the working morning.
     const list = listRef.current?.firstElementChild;
     const start = list?.querySelector('[aria-selected="true"]') ?? list?.querySelector('[data-value="06:00"]');
-    if (list && start) list.scrollTop = start.offsetTop - 4;
+    const pinned = list?.querySelector(".sticky");
+    if (list && start && start !== pinned) list.scrollTop = start.offsetTop - (pinned?.offsetHeight ?? 0) - 4;
     const onPointer = (e) => !ref.current?.contains(e.target) && setOpen(false);
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", onPointer);
@@ -168,7 +173,9 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
                   onChange(o);
                   setOpen(false);
                 }}
-                className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${value === o ? "bg-selected-bg font-semibold text-heading" : "text-foreground"}`}
+                className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${value === o ? "bg-selected-bg font-semibold text-heading" : "text-foreground"} ${
+                  /^\d/.test(o) || !options.some((x) => /^\d/.test(x)) ? "" : "sticky top-0 z-10 border-b border-border bg-card font-semibold"
+                }`}
               >
                 {o}
               </button>
@@ -258,7 +265,7 @@ function Field({ label, required, tip, children }) {
 function ChoiceRow({ options, value, onChange, label }) {
   const chips = options.some((o) => o.chip);
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={label} className={chips ? "grid max-w-[640px] grid-cols-2 gap-3" : "flex flex-wrap gap-2"}>
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -266,15 +273,15 @@ function ChoiceRow({ options, value, onChange, label }) {
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex ${chips ? "items-start" : "items-center"} gap-2 rounded-md border px-3 py-2 text-left text-sm font-semibold ${
+          className={`flex items-center ${chips ? "gap-3 px-4 py-3" : "gap-2 px-3 py-2"} rounded-md border text-left text-sm font-semibold ${
             value === o.value ? "border-primary bg-selected-bg text-heading" : "border-border bg-card text-foreground hover:border-muted-foreground/30"
           }`}
         >
           <RadioDot selected={value === o.value} />
           {o.chip ? (
-            <span>
-              <span className="block">{o.label}</span>
-              <span className="mt-1.5 inline-block rounded-xs bg-chip px-2 py-1 text-[11px] font-semibold text-heading">{o.chip}</span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">{o.label}</span>
+              <span className="mt-0.5 block text-xs font-normal text-[#505A5F]">{o.chip}</span>
             </span>
           ) : (
             o.label
@@ -619,14 +626,14 @@ export default function CustomizeTemplate() {
               {step === "record" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">For each session, choose when check-in opens and closes, and when check-out opens and closes.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">For each session, choose when check-in and check-out open, and when they close. Choose "No closing time" to keep either open for the rest of the day.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
                       const targets = sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
                       const countOf = (e) => (e.shared ? sharedCount : sessionCount(setupOf(e.name).frequency));
                       const twice = targets.some((e) => countOf(e) > 1);
-                      const cols = twice ? "minmax(140px,1fr) 90px 150px 150px 150px 150px" : "minmax(140px,1fr) 150px 150px 150px 150px";
+                      const cols = twice ? "minmax(140px,1fr) 150px 150px 150px 150px 150px" : "minmax(140px,1fr) 150px 150px 150px 150px";
                       return (
                         <EventTable
                           columns={["Event", ...(twice ? ["Session"] : []), "Check-in opens", "Check-in closes", "Check-out opens", "Check-out closes"]}
@@ -644,12 +651,26 @@ export default function CustomizeTemplate() {
                               const at = twice ? `${name} ${suffix}` : suffix;
                               return (
                                 <div key={`${e.name}-${i}`} className={`grid items-center gap-4 px-4 py-2 ${i === 0 ? "border-t border-border" : ""}`} style={{ gridTemplateColumns: cols }}>
-                                  <span className="text-sm font-semibold text-foreground">{i === 0 ? e.name : ""}</span>
-                                  {twice && <span className="text-sm text-foreground">{name}</span>}
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {i === 0 ? e.name : ""}
+                                    {i === 0 && (!e.shared || sameFreq) && (
+                                      <span className="mt-0.5 block text-xs font-normal text-[#505A5F]">{e.shared ? shared.frequency : setupOf(e.name).frequency}</span>
+                                    )}
+                                  </span>
+                                  {twice && (
+                                    <span className="text-sm text-foreground">
+                                      {name}
+                                      {e.shared && !sameFreq && i > 0 && (
+                                        <span className="mt-0.5 block text-xs text-[#505A5F]">
+                                          {picked.filter((p) => sessionCount(setupOf(p.name).frequency) > i).map((p) => p.name).join(", ")} only
+                                        </span>
+                                      )}
+                                    </span>
+                                  )}
                                   <Select label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} />
-                                  <Select label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
+                                  <Select label={`Check-in closes ${at}`} options={CLOSE_OPTIONS} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
                                   <Select label={`Check-out opens ${at}`} options={TIMES} value={w.outOpens} onChange={(outOpens) => setWindow(i, { outOpens })} />
-                                  <Select label={`Check-out closes ${at}`} options={TIMES} value={w.outCloses} onChange={(outCloses) => setWindow(i, { outCloses })} />
+                                  <Select label={`Check-out closes ${at}`} options={CLOSE_OPTIONS} value={w.outCloses} onChange={(outCloses) => setWindow(i, { outCloses })} />
                                 </div>
                               );
                             });
@@ -663,7 +684,7 @@ export default function CustomizeTemplate() {
                     return (
                       <>
                         {all.some(closesEarly) && <p className="mt-3 text-sm text-destructive">Check-in must close after it opens.</p>}
-                        {all.some(outOpensEarly) && <p className="mt-3 text-sm text-destructive">Check-out must open after check-in closes.</p>}
+                        {all.some(outOpensEarly) && <p className="mt-3 text-sm text-destructive">Check-out must open after check-in closes, or after it opens if check-in has no closing time.</p>}
                         {all.some(outClosesEarly) && <p className="mt-3 text-sm text-destructive">Check-out must close after it opens.</p>}
                       </>
                     );
