@@ -71,13 +71,13 @@ const offeredRoles = (w) => MICROPLAN_ROLES.filter((r) => w.levels.includes(r.le
 /** Numbered circles joined by a line: done steps show a tick, the current step is filled. */
 function Stepper({ current }) {
   return (
-    <nav aria-label="Progress" className="mt-5 flex justify-center">
-      <ol className="flex items-start">
+    <nav aria-label="Progress" className="mt-5">
+      <ol className="flex w-full items-start">
         {STEPS.map((s, i) => {
           const done = i < current;
           const on = i === current;
           return (
-            <li key={s.id} aria-current={on ? "step" : undefined} className="relative flex w-28 flex-col items-center">
+            <li key={s.id} aria-current={on ? "step" : undefined} className="relative flex min-w-0 flex-1 flex-col items-center">
               {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${i <= current ? "bg-primary" : "bg-border"}`} />}
               <span
                 className={`relative z-10 flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
@@ -394,8 +394,8 @@ export default function CustomizeTemplate() {
             <div className="rounded-lg border border-border bg-card px-8 py-6">
               {step === "events" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Which events will you take attendance for?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Select each event and enter the dates it runs.</p>
+                  <h2 className="text-2xl font-bold text-heading">Which events should the attendance template include?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Select the events and enter the dates each one runs.</p>
                   <EventTable columns={["Event", "Start date", "End date"]} template="minmax(0,1fr) 180px 180px">
                     {events.map((e, i) => {
                       const set = (patch) => setEvents((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -411,7 +411,9 @@ export default function CustomizeTemplate() {
                               <input type="date" aria-label={`${e.name} end date`} value={e.to} min={e.from} onChange={(ev) => set({ to: ev.target.value })} className={inputClass} />
                             </>
                           ) : (
-                            <span className="col-span-2 self-center text-sm text-muted-foreground">Not used in this campaign</span>
+                            <span className="col-span-2 self-center">
+                              <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not used in this campaign</span>
+                            </span>
                           )}
                         </EventRow>
                       );
@@ -457,8 +459,8 @@ export default function CustomizeTemplate() {
 
               {step === "who" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Which roles take part in each event?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Select the roles that take part in each event. Only roles at the boundary levels you chose for that event are listed.</p>
+                  <h2 className="text-2xl font-bold text-heading">Which roles should the attendance template include for each event?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
                   <EventTable columns={["Event", "Roles taking part"]} template="200px minmax(0,1fr)">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
@@ -481,8 +483,8 @@ export default function CustomizeTemplate() {
 
               {step === "marking" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">How will workers confirm their attendance in each event?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose whether workers confirm with a face check, a signature, or both.</p>
+                  <h2 className="text-2xl font-bold text-heading">How will attendance be marked for the events?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose face check, signature, or both for each event.</p>
                   <EventTable columns={["Event", "Face check", "Signature"]} template="200px minmax(0,1fr) minmax(0,1fr)">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
