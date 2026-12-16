@@ -363,6 +363,7 @@ function eventInstructions(events) {
     "1. There is one tab for each event, with one row for each register.",
     "2. The boundary column is filled in from your setup and cannot be changed.",
     "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
+    "   To make one register cover a group of boundaries, give those rows the same Register ID.",
     "4. Check-in, Check-out, Face, Sign and Total hours are empty now. They are filled during the event, within the session times shown above each session.",
     "5. Upload the file back to the system to create the registers.",
   ].join("\n");
@@ -482,7 +483,17 @@ async function parseRegisterTemplate(file) {
     });
   }
   if (!registers.length) throw new Error("Every row needs a boundary or a Register ID.");
-  return registers;
+  // Rows that share a Register ID are one register covering that group of boundaries.
+  const byName = new Map();
+  for (const r of registers) {
+    const g = byName.get(r.name);
+    if (!g) { byName.set(r.name, { ...r }); continue; }
+    const join = (a, b) => [...new Set([a, b].flatMap((v) => (v || "").split(",").map((x) => x.trim())).filter(Boolean))].join(", ");
+    g.boundary = join(g.boundary, r.boundary);
+    g.boundaryName = join(g.boundaryName, r.boundaryName);
+    g.boundaryCode = join(g.boundaryCode, r.boundaryCode);
+  }
+  return [...byName.values()];
 }
 
 /** Checks an uploaded register file without saving. Returns { created, updated } counts. */
@@ -576,6 +587,14 @@ function mappingRegisters() {
   return selected.length ? selected : all.slice(0, 2);
 }
 
+/** Role names picked in the register template ("Team supervisor") as role codes ("TEAM_SUPERVISOR"). */
+const roleCode = (name) => name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+/** Roles the attendee tab offers: only those picked for the selected registers' events; the full list if none were picked. */
+function attendeeRoles(registers) {
+  const picked = [...new Set(registers.flatMap((r) => r.template?.roles ?? []).map(roleCode))];
+  return picked.length ? picked : ROLE_OPTIONS;
+}
+
 const SAME_DATE = "Same date for all users";
 const dateCell = (iso) => ({ value: new Date(`${iso}T00:00:00Z`), type: Date, format: "dd/mm/yyyy" });
 
@@ -592,6 +611,10 @@ export function buildUserMappingTemplate() {
   let n = 0;
   // Users picked on View Register go into the template as they are, each on their type's tab.
   const picked = getState().mappingUsers ?? [];
+  const eventRoles = attendeeRoles(registers);
+  // Attendees can only have the roles whose attendance this template takes; markers and approvers keep the full list.
+  const rolesFor = (sheet) => (sheet.teamCode ? eventRoles : ROLE_OPTIONS);
+  const sampleRoles = (sheet) => (sheet.teamCode && eventRoles !== ROLE_OPTIONS ? eventRoles : sheet.roles);
   const dataSheets = USER_SHEETS.map((sheet) => {
     const rows = [];
     if (picked.length) {
@@ -617,7 +640,7 @@ export function buildUserMappingTemplate() {
             crypto.randomUUID(),
           ]),
         );
-      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: ROLE_OPTIONS }] };
+      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }] };
     }
     registers.forEach((reg, ri) => {
       for (let i = 0; i < sheet.perRegister; i++, n++) {
@@ -627,7 +650,7 @@ export function buildUserMappingTemplate() {
           `WR-demo-${367900 + n}`,
           name,
           `${name}${Math.floor(n / SAMPLE_NAMES.length) + 1}`,
-          sheet.roles[i % sheet.roles.length] ?? null,
+          sampleRoles(sheet)[i % sampleRoles(sheet).length] ?? null,
           null,
           null,
           null,
@@ -646,7 +669,7 @@ export function buildUserMappingTemplate() {
       name: sheet.name,
       columns: userColumns(sheet.teamCode),
       rows,
-      lists: [{ columns: USER.roles, options: ROLE_OPTIONS }],
+      lists: [{ columns: USER.roles, options: rolesFor(sheet) }],
     };
   });
   return {

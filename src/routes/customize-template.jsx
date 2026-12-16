@@ -81,7 +81,7 @@ const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r
 /** "Same for all events" checkboxes, ticked by default, like "same as current address" on forms. */
 const SAME_LABEL = {
   who: "Use the same roles for all events",
-  sessions: "Use the same number of times for all events",
+  sessions: "Use the same frequency for all events",
   record: "Use the same check-in and check-out times for all events",
 };
 
@@ -491,7 +491,7 @@ export default function CustomizeTemplate() {
     }),
   );
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
-  // Boundary levels are asked once for the whole template: every register belongs to one boundary at these levels.
+  // Boundary levels are asked once for the whole template: every register covers one boundary, or a group of boundaries, at these levels.
   const [sharedLevels, setSharedLevels] = useState(() => first?.levels ?? []);
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
   const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode !== "different" ? first?.roles ?? [] : []));
@@ -617,7 +617,7 @@ export default function CustomizeTemplate() {
                             </>
                           ) : (
                             <span className="col-span-2 self-center">
-                              <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not in this template</span>
+                              <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not added to template</span>
                             </span>
                           )}
                         </EventRow>
