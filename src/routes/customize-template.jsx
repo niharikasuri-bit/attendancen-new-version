@@ -50,11 +50,15 @@ const STEPS = [
   { id: "who", label: "Attendees" },
   { id: "marking", label: "Marking" },
   { id: "sessions", label: "Times a Day" },
-  { id: "record", label: "Check-in and Check-out" },
+  { id: "record", label: "Marking Window" },
 ];
 
-const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, record: true, checkIn: "", checkOut: "" });
-const timesDone = (t) => !!t.checkIn && !!t.checkOut && t.checkOut > t.checkIn;
+const WINDOW_COLUMNS = "260px 100px 170px 170px";
+const emptyWindows = () => [{ start: "", end: "" }, { start: "", end: "" }];
+const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, windows: emptyWindows() });
+const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
+const windowDone = (w) => !!w?.start && !!w?.end && w.end > w.start;
+const windowsDone = (windows, count) => windows.slice(0, count).every(windowDone);
 
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
 const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r.level));
@@ -64,7 +68,7 @@ const SAME_LABEL = {
   where: "Use the same boundary levels for all events",
   who: "Use the same roles for all events",
   sessions: "Use the same number of times for all events",
-  record: "Use the same check-in and check-out times for all events",
+  record: "Use the same marking window for all events",
 };
 
 /**
@@ -186,6 +190,7 @@ function Field({ label, required, tip, children }) {
 }
 
 function ChoiceRow({ options, value, onChange, label }) {
+  const chips = options.some((o) => o.chip);
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => (
@@ -195,12 +200,19 @@ function ChoiceRow({ options, value, onChange, label }) {
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold ${
+          className={`flex ${chips ? "items-start" : "items-center"} gap-2 rounded-md border px-3 py-2 text-left text-sm font-semibold ${
             value === o.value ? "border-primary bg-selected-bg text-heading" : "border-border bg-card text-foreground hover:border-muted-foreground/30"
           }`}
         >
           <RadioDot selected={value === o.value} />
-          {o.label}
+          {o.chip ? (
+            <span>
+              <span className="block">{o.label}</span>
+              <span className="mt-1.5 inline-block rounded-xs bg-chip px-2 py-1 text-[11px] font-semibold text-heading">{o.chip}</span>
+            </span>
+          ) : (
+            o.label
+          )}
         </button>
       ))}
     </div>
@@ -289,7 +301,7 @@ export default function CustomizeTemplate() {
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
   const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: null }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
-  const [sharedTimes, setSharedTimes] = useState(() => (first?.recordMode === "same" ? { checkIn: first.checkIn, checkOut: first.checkOut } : { checkIn: "", checkOut: "" }));
+  const [sharedTimes, setSharedTimes] = useState(() => ({ windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows() }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
 
@@ -306,6 +318,8 @@ export default function CustomizeTemplate() {
   };
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
+  // With one marking window for all events, ask for as many windows as the most sessions any event has.
+  const sharedCount = Math.max(1, ...picked.map((e) => sessionCount(setupOf(e.name).frequency)));
   const canContinue = (() => {
     switch (step) {
       case "events":
@@ -315,7 +329,7 @@ export default function CustomizeTemplate() {
       case "who":
         return sameRoles ? sharedRoles.length > 0 : picked.every((e) => setupOf(e.name).roles.length > 0);
       case "record":
-        return sameRecord ? timesDone(sharedTimes) : picked.every((e) => timesDone(setupOf(e.name)));
+        return sameRecord ? windowsDone(sharedTimes.windows, sharedCount) : picked.every((e) => { const x = setupOf(e.name); return windowsDone(x.windows, sessionCount(x.frequency)); });
       case "sessions":
         return sameFreq ? !!shared.frequency : picked.every((e) => !!setupOf(e.name).frequency);
       default:
@@ -327,8 +341,8 @@ export default function CustomizeTemplate() {
     const chosen = picked.map((e) => {
       const s = setupOf(e.name);
       const roleLevels = [...new Set(MICROPLAN_ROLES.filter((r) => s.roles.includes(r.name)).map((r) => r.level))];
-      const count = s.frequency === "Twice a day" ? 2 : 1;
-      const sessions = Array.from({ length: count }, (_, i) => ({ name: `Session ${i + 1}` }));
+      const count = sessionCount(s.frequency);
+      const sessions = Array.from({ length: count }, (_, i) => ({ name: `Session ${i + 1}`, start: s.windows[i].start, end: s.windows[i].end }));
       return {
         name: e.name,
         from: e.from,
@@ -498,7 +512,7 @@ export default function CustomizeTemplate() {
                             label="Times a day for all events"
                             value={shared.frequency}
                             onChange={(frequency) => setShared((x) => ({ ...x, frequency }))}
-                            options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label }))}
+                            options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label, chip: f.chip }))}
                           />
                         </EventRow>
                       </EventTable>
@@ -516,7 +530,7 @@ export default function CustomizeTemplate() {
                               label={`Times a day for ${e.name}`}
                               value={s.frequency}
                               onChange={(frequency) => update(e.name, { frequency })}
-                              options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label }))}
+                              options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label, chip: f.chip }))}
                             />
                           </EventRow>
                         );
@@ -529,27 +543,38 @@ export default function CustomizeTemplate() {
 
               {step === "record" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">What are the check-in and check-out times?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Enter the time workers check in and the time they check out.</p>
+                  <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Enter the start and end time in which attendance can be marked for each session.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable columns={["Event", "Check-in time", "Check-out time"]} template="260px 170px 170px">
+                    <EventTable columns={["Event", "Session", "Start time", "End time"]} template={WINDOW_COLUMNS}>
                       {(sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
-                        const t = e.shared ? sharedTimes : setupOf(e.name);
-                        const set = (patch) => (e.shared ? setSharedTimes((x) => ({ ...x, ...patch })) : update(e.name, patch));
+                        const x = e.shared ? sharedTimes : setupOf(e.name);
+                        const count = e.shared ? sharedCount : sessionCount(x.frequency);
+                        const setWindow = (i, patch) => {
+                          const windows = x.windows.map((w, k) => (k === i ? { ...w, ...patch } : w));
+                          return e.shared ? setSharedTimes({ windows }) : update(e.name, { windows });
+                        };
                         const suffix = e.shared ? "for all events" : `for ${e.name}`;
                         return (
-                          <EventRow key={e.name} template="260px 170px 170px">
+                          <EventRow key={e.name} template={WINDOW_COLUMNS}>
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <input type="time" aria-label={`Check-in time ${suffix}`} value={t.checkIn} onChange={(ev) => set({ checkIn: ev.target.value })} className={dateClass} />
-                            <input type="time" aria-label={`Check-out time ${suffix}`} value={t.checkOut} onChange={(ev) => set({ checkOut: ev.target.value })} className={dateClass} />
+                            <div className="col-span-3 grid gap-2">
+                              {x.windows.slice(0, count).map((w, i) => (
+                                <div key={i} className="grid items-center gap-4" style={{ gridTemplateColumns: "100px 170px 170px" }}>
+                                  <span className="text-sm text-foreground">Session {i + 1}</span>
+                                  <input type="time" aria-label={`Session ${i + 1} start time ${suffix}`} value={w.start} onChange={(ev) => setWindow(i, { start: ev.target.value })} className={dateClass} />
+                                  <input type="time" aria-label={`Session ${i + 1} end time ${suffix}`} value={w.end} onChange={(ev) => setWindow(i, { end: ev.target.value })} className={dateClass} />
+                                </div>
+                              ))}
+                            </div>
                           </EventRow>
                         );
                       })}
                     </EventTable>
                   </div>
-                  {(sameRecord ? [sharedTimes] : picked.map((e) => setupOf(e.name))).some((t) => t.checkIn && t.checkOut && t.checkOut <= t.checkIn) && (
-                    <p className="mt-3 text-sm text-destructive">Check-out time must be after check-in time.</p>
+                  {(sameRecord ? sharedTimes.windows : picked.flatMap((e) => setupOf(e.name).windows)).some((w) => w.start && w.end && w.end <= w.start) && (
+                    <p className="mt-3 text-sm text-destructive">End time must be after start time.</p>
                   )}
                 </>
               )}

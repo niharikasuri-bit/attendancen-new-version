@@ -6,7 +6,7 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { COLUMN_TONES, SheetTable } from "@/components/upload-instructions";
 import { backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 
-const LEGEND = ["fixed", "auto", "marking", "system", "required", "optional"];
+const LEGEND = ["fixed", "auto", "marking", "required", "optional"];
 
 /**
  * Review step before generating a template: a preview of the template with its columns

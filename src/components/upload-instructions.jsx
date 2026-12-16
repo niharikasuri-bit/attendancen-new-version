@@ -31,7 +31,7 @@ export const COLUMN_TONES = {
   auto: { label: "Pre-filled, editable", band: "bg-green-100 text-green-900", header: "bg-green-50 text-heading", cell: "bg-green-50/60" },
   required: { label: "Required", band: "bg-amber-100 text-amber-900", header: "bg-amber-50 text-heading", cell: "bg-amber-50/50" },
   optional: { label: "Optional", band: "bg-blue-100 text-blue-900", header: "bg-blue-50 text-heading", cell: "bg-blue-50/50" },
-  marking: { label: "Filled while marking", band: "bg-amber-100 text-amber-900", header: "bg-amber-50 text-heading", cell: "bg-amber-50/50" },
+  marking: { label: "Filled during the event", band: "bg-amber-100 text-amber-900", header: "bg-amber-50 text-heading", cell: "bg-amber-50/50" },
   system: { label: "Filled by the app", band: "bg-blue-100 text-blue-900", header: "bg-blue-50 text-heading", cell: "bg-blue-50/50" },
 };
 

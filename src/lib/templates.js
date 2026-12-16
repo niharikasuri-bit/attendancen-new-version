@@ -272,8 +272,8 @@ export const REGISTER_COLUMN_GUIDE = {
 export const REGISTER_COLUMN_GROUPS = [
   { pattern: /^(State|LGA|Ward|Settlement)( – .+)?$/, label: "Where", help: "From your setup: the boundary of this register." },
   { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
-  { pattern: / · (Check-in|Check-out|Present or Absent)( \(.+\))?$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled while marking." },
-  { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "system", help: "Filled by the app while marking." },
+  { pattern: / · (Check-in|Check-out|Present or Absent)( \(.+\))?$/, label: "Present or Absent", tone: "marking", help: "Empty now. Filled during the event, within the marking window shown in brackets." },
+  { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign", tone: "marking", help: "Empty now. Filled during the event." },
   {
     pattern: /^(Country|Province|District|Administrative Post|Locality|Village)$/,
     label: "Boundary (Country → Village)",
@@ -297,7 +297,6 @@ const LEVEL_ORDER = ["State", "LGA", "Ward", "Settlement"];
 const SESSION_CODE = (i, part) => `HCM_ATTENDANCE_SESSION_${i + 1}_${part}`;
 const EVENT_NAME = "HCM_ATTENDANCE_EVENT_NAME";
 const EVENT_DATES = "HCM_ATTENDANCE_EVENT_DATES";
-const TOTAL_HOURS = "HCM_ATTENDANCE_TOTAL_HOURS";
 
 /** The area's chain of parents, e.g. { State, LGA, Ward, Settlement } for a settlement. */
 function areaChain(level, name) {
@@ -340,16 +339,14 @@ function eventColumns(event) {
     { code: EVENT_NAME, label: "Event", width: 22 },
     { code: EVENT_DATES, label: "Dates", width: 20 },
     ...setup.sessions.flatMap((x, i) => [
-      ...(setup.record === false
-        ? [{ code: SESSION_CODE(i, "STATUS"), label: `${x.name} · Present or Absent`, width: 26 }]
-        : [
-            { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in${setup.checkIn ? ` (${setup.checkIn})` : ""}`, width: 24 },
-            { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out${setup.checkOut ? ` (${setup.checkOut})` : ""}`, width: 24 },
-          ]),
+      {
+        code: SESSION_CODE(i, "STATUS"),
+        label: `${x.name} · Present or Absent${x.start && x.end ? ` (${x.start}–${x.end})` : ""}`,
+        width: 30,
+      },
       ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, width: 22 }] : []),
       ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 18 }] : []),
     ]),
-    ...(setup.record === false ? [] : [{ code: TOTAL_HOURS, label: "Total hours", width: 14 }]),
     { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
@@ -366,9 +363,8 @@ function eventInstructions(events) {
     "1. There is one tab for each event, with one row for each register.",
     "2. The boundary, Event and Dates columns are filled in from your setup and cannot be changed.",
     "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
-    "4. Check-in and Check-out (or Present or Absent, where times are not recorded) are empty now. They are filled while marking.",
-    "5. Face, Sign and Total hours are filled by the app while marking.",
-    "6. Upload the file back to the system to create the registers.",
+    "4. Present or Absent, Face and Sign are empty now. They are filled during the event; Present or Absent within the marking window shown in brackets.",
+    "5. Upload the file back to the system to create the registers.",
   ].join("\n");
 }
 
@@ -409,12 +405,6 @@ function buildEventTemplate(events) {
           }),
         };
       }),
-      {
-        name: "Boundary Data",
-        reference: true,
-        columns: BOUNDARY_DATA_COLUMNS,
-        rows: SAMPLE_VILLAGES.map((v) => [...SAMPLE_BOUNDARY_PATH, v.village, v.code, crypto.randomUUID()]),
-      },
     ],
   };
 }
