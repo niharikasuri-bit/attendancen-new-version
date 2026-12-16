@@ -351,7 +351,7 @@ function Field({ label, required, tip, children }) {
     <div className="mt-5 grid gap-2 sm:grid-cols-[216px_minmax(0,1fr)] sm:items-start sm:gap-6">
       <span className="flex items-center gap-1.5 sm:pt-2.5">
         <span className="text-sm font-bold text-foreground">
-          {label} {required && <span className="text-primary">*</span>}
+          {label} {required && <span className="text-[#B91900]">*</span>}
         </span>
         {tip}
       </span>
@@ -632,12 +632,11 @@ export default function CustomizeTemplate() {
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
                   {/* One answer for every event, so a single field instead of a table. */}
-                  <div className="mt-5 w-[360px]">
-                    <div className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-foreground">
-                      {req("Boundary Level")} {BoundaryTip}
+                  <Field label="Boundary Level" required tip={BoundaryTip}>
+                    <div className="w-[360px] max-w-full">
+                      <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
                     </div>
-                    <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
-                  </div>
+                  </Field>
                 </>
               )}
 
