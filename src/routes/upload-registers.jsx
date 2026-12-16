@@ -16,9 +16,7 @@ export default function UploadRegisters() {
   const { templateLevels, templateFrequency, templateEvents = [] } = useAttendanceStore();
   const frequency = templateFrequency ?? "Once a day";
   const registerCount = useMemo(() => buildRegisterTemplate().sheets.filter((s) => !s.guide && !s.reference).reduce((n, s) => n + s.rows.length, 0), [templateFrequency, templateEvents]);
-  const summary = templateEvents.length
-    ? [plural(registerCount, "register"), plural(templateEvents.length, "event")]
-    : [plural(registerCount, "register"), ...(templateLevels.length ? [templateLevels.join(", ")] : []), frequency];
+  const summary = [plural(registerCount, "register"), ...(templateLevels.length ? [templateLevels.join(", ")] : []), frequency];
 
   return (
     <TemplateUploadPage

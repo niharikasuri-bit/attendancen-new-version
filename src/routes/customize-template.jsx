@@ -349,7 +349,7 @@ export default function CustomizeTemplate() {
                 <>
                   {eventLabel}
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose the levels where this event runs.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
                   <Field
                     label="Boundary level"
                     required
