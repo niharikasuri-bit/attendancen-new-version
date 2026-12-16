@@ -336,15 +336,15 @@ function eventColumns(event) {
     { code: REGISTER_ID, label: "Register ID", width: 22, group: "Register" },
     { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45, group: "Where" },
     ...setup.sessions.flatMap((x, i) => {
-      const group = `${x.name}${x.opens && x.finish ? ` · ${x.opens} to ${x.finish}` : ""}`;
+      const group = `${x.name}${x.checkIn !== false && x.opens && x.closes ? ` · ${x.opens} to ${x.closes}` : ""}`;
       return [
-        { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group },
-        { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 14, group },
+        ...(x.checkIn !== false ? [{ code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group }] : []),
+        ...(x.checkOut !== false ? [{ code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 14, group }] : []),
         ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, note: "accuracy, PIN fallback, successful attempts", width: 30, group }] : []),
         ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 12, group }] : []),
       ];
     }),
-    { code: TOTAL_HOURS, label: "Total hours", width: 14, group: "Day" },
+    ...(setup.sessions.some((x) => x.checkIn !== false && x.checkOut !== false) ? [{ code: TOTAL_HOURS, label: "Total hours", width: 14, group: "Day" }] : []),
     { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
