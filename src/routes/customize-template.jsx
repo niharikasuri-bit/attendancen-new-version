@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { attendanceActions, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { hasGeneratedRegisters } from "./attendance-home";
+import { Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
 
 export const BOUNDARY_LEVELS = [
   { label: "State", count: "1 state" },
@@ -53,11 +54,12 @@ const STEPS = [
   { id: "record", label: "Marking Window" },
 ];
 
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+// Working hours, every 30 minutes from 05:00 to 22:00.
+const TIMES = Array.from({ length: 35 }, (_, i) => `${String(5 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 const RECORDERS = ["Worker checks out in the app", "Recorded when check-in closes", "Supervisor enters it"];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
-const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, windows: emptyWindows() });
+const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: "Once a day", windows: emptyWindows() });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out each have a window: it opens, then closes. Check-out opens once check-in has closed.
 // A closing time is optional: "No closing time" keeps check-in or check-out open for the rest of the day.
@@ -181,6 +183,26 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** DIGIT dropdown for one choice from a list of plain strings. */
+function DigitSelect({ label, options, value, onChange, width }) {
+  const items = options.map((o) => ({ code: o, name: o }));
+  return (
+    <div style={{ width }} aria-label={label} role="group">
+      <DigitDropdown
+        option={items}
+        optionKey="name"
+        selected={items.find((o) => o.code === value) ?? null}
+        select={(o) => onChange(o.code)}
+        placeholder="Select"
+        t={(x) => x}
+        isSearchable={false}
+        name={label}
+        id={label.replace(/\W+/g, "-")}
+      />
     </div>
   );
 }
@@ -321,6 +343,16 @@ function EventRow({ template, children }) {
 
 
 /** A "same for all events" checkbox: ticked = one row for all events, unticked = a row per event. */
+/** A ticked box with a visible label, used to turn check-in or check-out on for a session. */
+function CheckToggle({ label, name, checked, onChange }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={checked} aria-label={name} onClick={() => onChange(!checked)} className="flex items-center gap-2 text-left text-sm text-[#0B0C0C]">
+      <Checkbox checked={checked} size="size-4" />
+      {label}
+    </button>
+  );
+}
+
 function SameCheckbox({ label, checked, onChange }) {
   return (
     <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className={`mt-5 flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left ${checked ? "border-[#F2D5C7] bg-[#FBEEE8]" : "border-[#D6D5D4] bg-[#FAFAFA]"}`}>
@@ -379,7 +411,7 @@ export default function CustomizeTemplate() {
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
   const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode === "same" ? first.roles : []));
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
-  const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: null }));
+  const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: "Once a day" }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
   const [sharedTimes, setSharedTimes] = useState(() => ({ windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows() }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
@@ -588,12 +620,10 @@ export default function CustomizeTemplate() {
                       <EventTable columns={["Event", "Times a day"]} template="260px minmax(0,1fr)">
                         <EventRow template="260px minmax(0,1fr)">
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
-                          <ChoiceRow
-                            label="Times a day for all events"
-                            value={shared.frequency}
-                            onChange={(frequency) => setShared((x) => ({ ...x, frequency }))}
-                            options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label, chip: f.chip }))}
-                          />
+                          <div className="flex items-center gap-4">
+                              <DigitSelect label={"Times a day for all events"} options={FREQUENCIES.map((f) => f.label)} value={shared.frequency} onChange={(frequency) => setShared((x) => ({ ...x, frequency }))} width={200} />
+                              <span className="text-xs text-[#505A5F]">{FREQUENCIES.find((f) => f.label === shared.frequency)?.chip}</span>
+                            </div>
                         </EventRow>
                       </EventTable>
                     </div>
@@ -606,12 +636,10 @@ export default function CustomizeTemplate() {
                         return (
                           <EventRow key={e.name} template="260px minmax(0,1fr)">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <ChoiceRow
-                              label={`Times a day for ${e.name}`}
-                              value={s.frequency}
-                              onChange={(frequency) => update(e.name, { frequency })}
-                              options={FREQUENCIES.map((f) => ({ value: f.label, label: f.label, chip: f.chip }))}
-                            />
+                            <div className="flex items-center gap-4">
+                              <DigitSelect label={`Times a day for ${e.name}`} options={FREQUENCIES.map((f) => f.label)} value={s.frequency} onChange={(frequency) => update(e.name, { frequency })} width={200} />
+                              <span className="text-xs text-[#505A5F]">{FREQUENCIES.find((f) => f.label === s.frequency)?.chip}</span>
+                            </div>
                           </EventRow>
                         );
                       })}
@@ -631,12 +659,26 @@ export default function CustomizeTemplate() {
                       const targets = sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
                       const countOf = (e) => (e.shared ? sharedCount : sessionCount(setupOf(e.name).frequency));
                       const twice = targets.some((e) => countOf(e) > 1);
-                      const cols = twice ? "minmax(110px,1fr) 110px 80px 120px 120px 80px 240px" : "minmax(110px,1fr) 80px 120px 120px 80px 240px";
+                      const lead = twice ? "150px 90px" : "150px";
+                      const cols = `${lead} auto auto minmax(0,1fr)`;
+                      const inBlock = "grid grid-cols-[96px_120px_120px] items-center gap-3 py-2.5";
+                      const outBlock = "grid grid-cols-[104px_270px] items-center gap-3 border-l border-border py-2.5 pl-6";
                       return (
-                        <EventTable
-                          columns={["Event", ...(twice ? ["Session"] : []), "Check-in", "Opens", "Closes", "Check-out", "Who records it"]}
-                          template={cols}
-                        >
+                        <div className="mt-5 rounded-md border border-border">
+                          <div className="grid items-stretch gap-x-6 rounded-t-md bg-muted px-4 text-xs font-bold text-foreground" style={{ gridTemplateColumns: cols }}>
+                            <span className="self-center">Event</span>
+                            {twice && <span className="self-center">Session</span>}
+                            <div className={inBlock}>
+                              <span />
+                              <span>Check-in opens</span>
+                              <span>Check-in closes</span>
+                            </div>
+                            <div className={outBlock}>
+                              <span />
+                              <span>Who records check-out</span>
+                            </div>
+                            <span />
+                          </div>
                           {targets.flatMap((e) => {
                             const x = e.shared ? sharedTimes : setupOf(e.name);
                             const setWindow = (i, patch) => {
@@ -648,15 +690,15 @@ export default function CustomizeTemplate() {
                               const name = `Session ${i + 1}`;
                               const at = twice ? `${name} ${suffix}` : suffix;
                               return (
-                                <div key={`${e.name}-${i}`} className={`grid items-center gap-4 px-4 py-2 ${i === 0 ? "border-t border-border" : ""}`} style={{ gridTemplateColumns: cols }}>
-                                  <span className="text-sm font-semibold text-foreground">
+                                <div key={`${e.name}-${i}`} className={`grid items-stretch gap-x-6 px-4 ${i === 0 ? "border-t border-border" : ""}`} style={{ gridTemplateColumns: cols }}>
+                                  <span className="self-center py-2.5 text-sm font-semibold text-foreground">
                                     {i === 0 ? e.name : ""}
                                     {i === 0 && (!e.shared || sameFreq) && (
                                       <span className="mt-0.5 block text-xs font-normal text-[#505A5F]">{e.shared ? shared.frequency : setupOf(e.name).frequency}</span>
                                     )}
                                   </span>
                                   {twice && (
-                                    <span className="text-sm text-foreground">
+                                    <span className="self-center text-sm text-foreground">
                                       {name}
                                       {e.shared && !sameFreq && i > 0 && (
                                         <span className="mt-0.5 block text-xs text-[#505A5F]">
@@ -665,16 +707,21 @@ export default function CustomizeTemplate() {
                                       )}
                                     </span>
                                   )}
-                                  <Switch label={`Check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
-                                  {w.checkIn ? <Select label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} /> : <span />}
-                                  {w.checkIn ? <Select label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} /> : <span />}
-                                  <Switch label={`Check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
-                                  {w.checkOut ? <Select label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} /> : <span />}
+                                  <div className={inBlock}>
+                                    <CheckToggle label="Check-in" name={`Check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
+                                    {w.checkIn ? <DigitSelect label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} /> : <span />}
+                                    {w.checkIn ? <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} /> : <span />}
+                                  </div>
+                                  <div className={outBlock}>
+                                    <CheckToggle label="Check-out" name={`Check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
+                                    {w.checkOut ? <DigitSelect label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} /> : <span />}
+                                  </div>
+                                  <span />
                                 </div>
                               );
                             });
                           })}
-                        </EventTable>
+                        </div>
                       );
                     })()}
                   </div>

@@ -65,7 +65,7 @@ export function SheetTable({ sheet, toneFor, minRows = MIN_PREVIEW_ROWS }) {
             {columns
               .reduce((spans, c) => (spans.length && spans[spans.length - 1].group === c.group ? (spans[spans.length - 1].span++, spans) : [...spans, { group: c.group, span: 1, code: c.code }]), [])
               .map((g) => (
-                <th key={g.code} colSpan={g.span} className="whitespace-nowrap border-b border-r border-border bg-selected-bg px-2 py-1.5 text-left font-bold text-heading">
+                <th key={g.code} colSpan={g.span} className="whitespace-nowrap border-b border-r border-border bg-muted px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {g.group}
                 </th>
               ))}
