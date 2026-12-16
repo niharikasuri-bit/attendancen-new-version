@@ -173,10 +173,11 @@ async function patchWorkbook(blob, sheets) {
     });
     if (def.lists?.length) {
       const validations = def.lists
-        .map(({ columns, options }) => {
+        .map(({ columns, options, rows }) => {
+          // `rows` (data row indexes) limits the dropdown to those cells; otherwise it covers the whole column.
           const sqref = columns
             .map((code) => columnLetter(def.columns.findIndex((c) => c.code === code)))
-            .map((col) => `${col}3:${col}${VALIDATION_LAST_ROW}`)
+            .flatMap((col) => (rows ? rows.map((r) => `${col}${r + 3}`) : [`${col}3:${col}${VALIDATION_LAST_ROW}`]))
             .join(" ");
           return `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${sqref}"><formula1>"${options.join(",")}"</formula1></dataValidation>`;
         })
@@ -472,6 +473,8 @@ async function parseRegisterTemplate(file) {
         const { face, sign, roles = [], sessions: list = [] } = e.setup;
         return {
           event: e.name,
+          eventFrom: e.from,
+          eventTo: e.to,
           template: {
             face: face !== false,
             sign: sign !== false,
@@ -531,7 +534,7 @@ export const USER_COLUMN_GUIDE = {
   "User ID": { required: false, help: "Worker ID. Used to update the user later." },
   Name: { required: true, help: "Full name of the user." },
   Username: { required: false, help: "Mobile app login." },
-  Boundary: { required: true, help: "Where the user works. Pre-filled." },
+  Boundary: { required: true, help: "Where the user works. Pre-filled, or pick one from the list when the register covers a group of boundaries." },
   "Register ID": { required: true, help: "Must match one of your selected registers." },
   "Enrollment Date": { required: true, help: "Date the user joins (dd/mm/yyyy)." },
   "De-enrollment Date": { required: false, help: "Date the user leaves. Blank if none." },
@@ -602,11 +605,26 @@ export function buildUserMappingTemplate() {
   const registers = mappingRegisters();
   // Dates chosen in the stepper; a different date per user leaves the column blank to fill in Excel.
   const options = getState().mappingOptions;
-  const enrollmentCell = !options
-    ? { value: SAMPLE_ENROLLMENT_DATE, type: Date, format: "dd/mm/yyyy" }
-    : options.enrollment === SAME_DATE && options.enrollmentDate
-      ? dateCell(options.enrollmentDate)
-      : null;
+  // Same date: the date set for the register's event (one per event), else the one date chosen.
+  // Different date per user: blank, to fill in Excel. No choice yet: the event's start date, else a sample date.
+  const enrollmentCellFor = (reg) => {
+    if (!options) return reg?.eventFrom ? dateCell(reg.eventFrom) : { value: SAMPLE_ENROLLMENT_DATE, type: Date, format: "dd/mm/yyyy" };
+    if (options.enrollment !== SAME_DATE) return null;
+    const iso = options.eventDates?.[reg?.event] || options.enrollmentDate;
+    return iso ? dateCell(iso) : null;
+  };
+  // A register covering a group of boundaries: each user works in one of them, so the cell is left
+  // blank with a dropdown of that group's boundaries.
+  const groupOf = (reg) => (reg?.boundaryName ?? "").split(",").map((b) => b.trim()).filter(Boolean);
+  const grouped = (reg) => groupOf(reg).length > 1;
+  const boundaryCells = (reg, fallback) =>
+    grouped(reg) ? [null, null] : [reg?.boundaryName || fallback?.village || null, reg?.boundaryCode || fallback?.code || null];
+  const boundaryLists = (rowRegs) =>
+    [...new Set(rowRegs.filter(grouped))].map((reg) => ({
+      columns: [USER.boundary],
+      options: groupOf(reg),
+      rows: rowRegs.flatMap((r, i) => (r === reg ? [i] : [])),
+    }));
   const deenrollmentCell = options?.deenrollment === SAME_DATE && options.deenrollmentDate ? dateCell(options.deenrollmentDate) : null;
   let n = 0;
   // Users picked on View Register go into the template as they are, each on their type's tab.
@@ -619,10 +637,11 @@ export function buildUserMappingTemplate() {
     const rows = [];
     if (picked.length) {
       const reg = registers[0];
+      const rowRegs = [];
       picked
         .filter((u) => `${u.type}s` === sheet.name)
         .forEach((u) =>
-          rows.push([
+          rowRegs.push(reg) && rows.push([
             u.workerId,
             u.name,
             u.username,
@@ -631,19 +650,20 @@ export function buildUserMappingTemplate() {
             null,
             null,
             null,
-            reg?.boundaryName ?? null,
-            reg?.boundaryCode ?? null,
+            ...(grouped(reg) ? [null, null] : [reg?.boundaryName ?? null, reg?.boundaryCode ?? null]),
             reg?.name ?? null,
-            enrollmentCell,
+            enrollmentCellFor(reg),
             deenrollmentCell,
             ...(sheet.teamCode ? [null] : []),
             crypto.randomUUID(),
           ]),
         );
-      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }] };
+      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs)] };
     }
+    const rowRegs = [];
     registers.forEach((reg, ri) => {
       for (let i = 0; i < sheet.perRegister; i++, n++) {
+        rowRegs.push(reg);
         const name = SAMPLE_NAMES[n % SAMPLE_NAMES.length] ?? "User";
         const sample = SAMPLE_VILLAGES[ri % SAMPLE_VILLAGES.length];
         rows.push([
@@ -655,10 +675,9 @@ export function buildUserMappingTemplate() {
           null,
           null,
           null,
-          reg.boundaryName || sample.village,
-          reg.boundaryCode || sample.code,
+          ...boundaryCells(reg, sample),
           reg.name,
-          enrollmentCell,
+          enrollmentCellFor(reg),
           deenrollmentCell,
           ...(sheet.teamCode ? [(i % 3) + 1] : []),
           crypto.randomUUID(),
@@ -669,7 +688,7 @@ export function buildUserMappingTemplate() {
       name: sheet.name,
       columns: userColumns(sheet.teamCode),
       rows,
-      lists: [{ columns: USER.roles, options: rolesFor(sheet) }],
+      lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs)],
     };
   });
   return {

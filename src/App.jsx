@@ -6,6 +6,7 @@ import CustomizeTemplate from "./routes/customize-template";
 import RegisterSummary from "./routes/register-summary";
 import UploadRegisters from "./routes/upload-registers";
 import MapTemplate from "./routes/map-template";
+import MapDatePreview from "./routes/map-date-preview";
 import MapSummary from "./routes/map-summary";
 import UploadMapping from "./routes/upload-mapping";
 import ManageRegisters from "./routes/manage-registers";
@@ -75,6 +76,7 @@ export default function App() {
       <Route path="/attendance/upload" element={<UploadRegisters />} />
       <Route path="/attendance/map-users" element={<MapUsersRedirect />} />
       <Route path="/attendance/map-template" element={<MapTemplate />} />
+      <Route path="/attendance/map-date-preview" element={<MapDatePreview />} />
       <Route path="/attendance/map-summary" element={<MapSummary />} />
       <Route path="/attendance/upload-mapping" element={<UploadMapping />} />
       <Route path="/attendance/registers" element={<ManageRegisters />} />
