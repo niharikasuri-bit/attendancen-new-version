@@ -6,6 +6,7 @@ import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/compo
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
+import { BeforeYouBegin, REGISTER_STEPS } from "@/components/before-you-begin";
 import { hasGeneratedRegisters } from "./attendance-home";
 import { Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
 
@@ -483,6 +484,8 @@ export default function CustomizeTemplate() {
   // `?step=last` means we came back from the review page: restore the saved answers.
   const [params] = useSearchParams();
   const resuming = params.get("step") !== null;
+  // Explain the steps ahead when the flow starts (not when coming back from the review page).
+  const [introOpen, setIntroOpen] = useState(!resuming);
   const saved = resuming ? getState().templateEvents ?? [] : [];
   const first = saved[0]?.setup;
   const [events, setEvents] = useState(() =>
@@ -871,6 +874,7 @@ export default function CustomizeTemplate() {
           </div>
         </DialogContent>
       </Dialog>
+      <BeforeYouBegin open={introOpen} onClose={() => setIntroOpen(false)} content={REGISTER_STEPS} />
     </AppShell>
   );
 }

@@ -4,8 +4,6 @@ import { TemplateReview } from "@/components/template-review";
 import { getRegisters, useAttendanceStore } from "@/lib/attendance-store";
 import { USER_COLUMN_GROUPS, USER_COLUMN_GUIDE, buildUserMappingTemplate } from "@/lib/templates";
 
-const SAME_DATE = "Same date for all users";
-
 export default function MapSummary() {
   const store = useAttendanceStore();
   const registers = useMemo(() => getRegisters(store).filter((r) => store.mappingIds.includes(r.id)), [store]);
@@ -25,7 +23,7 @@ export default function MapSummary() {
       guide={USER_COLUMN_GUIDE}
       groups={USER_COLUMN_GROUPS}
       locked={["User Role 1–5", "Boundary"]}
-      prefilled={["Register ID", ...(options.enrollment === SAME_DATE ? ["Enrollment Date"] : [])]}
+      prefilled={["Register ID", ...(options.enrollment === "Different date for each user" ? [] : ["Enrollment Date"])]}
     />
   );
 }

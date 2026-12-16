@@ -135,10 +135,10 @@ function PeopleArt() {
 /* ---------- Content for each flow: what needs to be in place first ---------- */
 
 export const REGISTER_STEPS = {
-  intro: "You'll set up the registers where workers are marked present or absent. It only takes four simple steps:",
+  intro: "You'll set up the registers where people are marked present or absent. It only takes four simple steps:",
   steps: [
-    { Art: MapArt, title: "Pick the Boundaries", text: "Choose the boundaries where attendance will be taken. A register can cover one boundary or a group of boundaries." },
-    { Art: ClockArt, title: "Choose How Often", text: "Choose if workers are marked present or absent once or twice a day." },
+    { Art: MapArt, title: "Pick Events and Boundaries", text: "Choose the events that need attendance and the boundary level for the registers. A register can cover one boundary or a group of boundaries." },
+    { Art: ClockArt, title: "Choose Who, How and When", text: "Choose whose attendance is taken, how it is confirmed, how many times a day, and when check-in and check-out happen." },
     { Art: SheetArt, title: "Download the File", text: "Check your choices and download an Excel file with one row for each register, already filled in with its area and register ID." },
     { Art: UploadArt, title: "Check It and Upload", text: "Make any changes you need in Excel, then upload the file here. Your registers are created from it." },
   ],

@@ -157,6 +157,10 @@ function toSheet(def) {
   };
 }
 
+const xmlText = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+/** "2026-07-01" as an Excel date number (days since 30 Dec 1899). */
+const excelSerial = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86400000);
+
 /** Post-processes the xlsx XML: hides the code row, hidden columns, and adds dropdown validations. */
 async function patchWorkbook(blob, sheets) {
   const { unzipSync, zipSync, strFromU8, strToU8 } = await import("fflate");
@@ -173,12 +177,17 @@ async function patchWorkbook(blob, sheets) {
     });
     if (def.lists?.length) {
       const validations = def.lists
-        .map(({ columns, options, rows }) => {
-          // `rows` (data row indexes) limits the dropdown to those cells; otherwise it covers the whole column.
+        .map(({ columns, options, rows, between, message }) => {
+          // `rows` (data row indexes) limits the rule to those cells; otherwise it covers the whole column.
           const sqref = columns
             .map((code) => columnLetter(def.columns.findIndex((c) => c.code === code)))
             .flatMap((col) => (rows ? rows.map((r) => `${col}${r + 3}`) : [`${col}3:${col}${VALIDATION_LAST_ROW}`]))
             .join(" ");
+          // A date range: Excel refuses any date outside it and shows the message.
+          if (between) {
+            const text = xmlText(message);
+            return `<dataValidation type="date" operator="between" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Date outside the event" error="${text}" promptTitle="Enrollment Date" prompt="${text}" sqref="${sqref}"><formula1>${excelSerial(between[0])}</formula1><formula2>${excelSerial(between[1])}</formula2></dataValidation>`;
+          }
           return `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${sqref}"><formula1>"${options.join(",")}"</formula1></dataValidation>`;
         })
         .join("");
@@ -364,7 +373,8 @@ function eventInstructions(events) {
     "1. There is one tab for each event, with one row for each register.",
     "2. The boundary column is filled in from your setup and cannot be changed.",
     "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
-    "   To make one register cover a group of boundaries, give those rows the same Register ID.",
+    "   To make one register cover a group of boundaries, give those rows the same Register ID on that tab.",
+    "   A Register ID can only be used on one tab, because each tab is an event.",
     "4. Check-in, Check-out, Face, Sign and Total hours are empty now. They are filled during the event, within the session times shown above each session.",
     "5. Upload the file back to the system to create the registers.",
   ].join("\n");
@@ -461,6 +471,7 @@ async function parseRegisterTemplate(file) {
     if (!name) continue;
     const sessions = Number(row.get(REGISTER_SESSIONS)) || 1;
     registers.push({
+      sheet: row.sheet,
       name,
       boundary: level || filled.map((c) => row.label(c.code)).join(", "),
       boundaryName: areaName,
@@ -486,17 +497,21 @@ async function parseRegisterTemplate(file) {
     });
   }
   if (!registers.length) throw new Error("Every row needs a boundary or a Register ID.");
-  // Rows that share a Register ID are one register covering that group of boundaries.
+  // Rows that share a Register ID on one tab are one register covering that group of boundaries.
+  // Each tab is an event and a register belongs to one event, so the same ID on two tabs is refused.
   const byName = new Map();
   for (const r of registers) {
     const g = byName.get(r.name);
     if (!g) { byName.set(r.name, { ...r }); continue; }
+    if (g.sheet !== r.sheet) {
+      throw new Error(`Register ID ${r.name} is used in ${g.event ?? g.sheet} and ${r.event ?? r.sheet}. Each register belongs to one event, so give it a different Register ID on one of these tabs.`);
+    }
     const join = (a, b) => [...new Set([a, b].flatMap((v) => (v || "").split(",").map((x) => x.trim())).filter(Boolean))].join(", ");
     g.boundary = join(g.boundary, r.boundary);
     g.boundaryName = join(g.boundaryName, r.boundaryName);
     g.boundaryCode = join(g.boundaryCode, r.boundaryCode);
   }
-  return [...byName.values()];
+  return [...byName.values()].map(({ sheet, ...r }) => r);
 }
 
 /** Checks an uploaded register file without saving. Returns { created, updated } counts. */
@@ -536,7 +551,7 @@ export const USER_COLUMN_GUIDE = {
   Username: { required: false, help: "Mobile app login." },
   Boundary: { required: true, help: "Where the user works. Pre-filled, or pick one from the list when the register covers a group of boundaries." },
   "Register ID": { required: true, help: "Must match one of your selected registers." },
-  "Enrollment Date": { required: true, help: "Date the user joins (dd/mm/yyyy)." },
+  "Enrollment Date": { required: true, help: "Date the user joins (dd/mm/yyyy). Pre-filled from your choice; change it for users who start later. Only dates within the event are accepted." },
   "De-enrollment Date": { required: false, help: "Date the user leaves. Blank if none." },
   "Team Code": { required: false, help: "Optional. Users with the same code are in the same team." },
 };
@@ -599,20 +614,32 @@ function attendeeRoles(registers) {
 }
 
 const SAME_DATE = "Same date for all users";
+const fmtDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dateCell = (iso) => ({ value: new Date(`${iso}T00:00:00Z`), type: Date, format: "dd/mm/yyyy" });
 
 export function buildUserMappingTemplate() {
   const registers = mappingRegisters();
   // Dates chosen in the stepper; a different date per user leaves the column blank to fill in Excel.
   const options = getState().mappingOptions;
-  // Same date: the date set for the register's event (one per event), else the one date chosen.
-  // Different date per user: blank, to fill in Excel. No choice yet: the event's start date, else a sample date.
+  // Every row is pre-filled with the date chosen for its register's event (else the one date chosen, else
+  // the event's start date); admins change it for users who start later. Older "date per user" choices stay blank.
   const enrollmentCellFor = (reg) => {
-    if (!options) return reg?.eventFrom ? dateCell(reg.eventFrom) : { value: SAMPLE_ENROLLMENT_DATE, type: Date, format: "dd/mm/yyyy" };
-    if (options.enrollment !== SAME_DATE) return null;
-    const iso = options.eventDates?.[reg?.event] || options.enrollmentDate;
-    return iso ? dateCell(iso) : null;
+    if (options?.enrollment === "Different date for each user") return null;
+    const iso = options?.eventDates?.[reg?.event] || options?.enrollmentDate || reg?.eventFrom;
+    return iso ? dateCell(iso) : { value: SAMPLE_ENROLLMENT_DATE, type: Date, format: "dd/mm/yyyy" };
   };
+  // Enrollment dates must fall within the row's event: Excel blocks any other date.
+  const dateLists = (rowRegs) =>
+    [...new Set(rowRegs.map((r) => r?.event).filter(Boolean))].flatMap((event) => {
+      const reg = rowRegs.find((r) => r?.event === event);
+      if (!reg.eventFrom || !reg.eventTo) return [];
+      return [{
+        columns: [USER.enrollment],
+        rows: rowRegs.flatMap((r, i) => (r?.event === event ? [i] : [])),
+        between: [reg.eventFrom, reg.eventTo],
+        message: `${event} runs from ${fmtDay(reg.eventFrom)} to ${fmtDay(reg.eventTo)}. Enter a date in that range.`,
+      }];
+    });
   // A register covering a group of boundaries: each user works in one of them, so the cell is left
   // blank with a dropdown of that group's boundaries.
   const groupOf = (reg) => (reg?.boundaryName ?? "").split(",").map((b) => b.trim()).filter(Boolean);
@@ -658,7 +685,7 @@ export function buildUserMappingTemplate() {
             crypto.randomUUID(),
           ]),
         );
-      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs)] };
+      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs), ...dateLists(rowRegs)] };
     }
     const rowRegs = [];
     registers.forEach((reg, ri) => {
@@ -688,7 +715,7 @@ export function buildUserMappingTemplate() {
       name: sheet.name,
       columns: userColumns(sheet.teamCode),
       rows,
-      lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs)],
+      lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs), ...dateLists(rowRegs)],
     };
   });
   return {
