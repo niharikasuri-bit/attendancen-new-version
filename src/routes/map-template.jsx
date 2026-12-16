@@ -3,20 +3,14 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader, usePageLoading } from "@/components/loader";
 import { ChevronLeft, Info, Search, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
-import { Checkbox, RadioCard, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
+import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
 import { BeforeYouBegin, MAPPING_STEPS } from "@/components/before-you-begin";
 
 // Steps: 0 registers, 1 enrollment date.
 const LAST_STEP = 1;
 
-const SAME_EVENTS = "Same date for all events";
 const PER_EVENT = "Different date for each event";
-
-const ENROLLMENT_OPTIONS = [
-  { label: SAME_EVENTS, text: "Choose one enrollment date that applies to everyone." },
-  { label: PER_EVENT, text: "Choose an enrollment date for each event. It applies to everyone on that event’s registers." },
-];
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -33,7 +27,7 @@ const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
 function DateField({ id, label, value, onChange, hint, error }) {
   return (
-    <div className="mt-6 border-t border-border pt-6">
+    <div className="mt-6">
       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-2 md:grid-cols-[minmax(180px,2fr)_3fr]">
         <label htmlFor={id} className="text-sm font-bold text-foreground">
           {label} <span className="text-[#B91900]">*</span>
@@ -46,7 +40,7 @@ function DateField({ id, label, value, onChange, hint, error }) {
             onChange={(e) => onChange(e.target.value)}
             aria-invalid={!!error || undefined}
             aria-describedby={`${id}-hint`}
-            className={`w-full rounded-lg border bg-card px-3 py-2.5 text-sm text-foreground ${error ? "border-[#B91900]" : "border-input"}`}
+            className={`w-full rounded-lg border bg-card px-3 py-2.5 text-sm text-foreground ${error ? "border-[#B91900]" : "border-[#505A5F]"}`}
           />
           <p id={`${id}-hint`} className={`mt-1 text-xs ${error ? "font-semibold text-[#B91900]" : "text-muted-foreground"}`}>
             {error || hint}
@@ -218,35 +212,21 @@ export default function MapTemplate() {
   // Older saved choices used "Set per user" for the per-user option.
   // Enrollment dates follow the events of the selected registers. Users who start later get their own date in the file.
   const events = useMemo(() => eventsOf(registers.filter((r) => selected.includes(r.id))), [registers, selected]);
-  const several = events.length > 1;
-  const [enrollment, setEnrollment] = useState(() => ([SAME_EVENTS, PER_EVENT].includes(saved?.enrollment) ? saved.enrollment : PER_EVENT));
-  // One date for all events must fall on a day every event runs.
-  const overlapFrom = events.reduce((d, e) => (e.from > d ? e.from : d), events[0]?.from ?? "");
-  const overlapTo = events.reduce((d, e) => (e.to < d ? e.to : d), events[0]?.to ?? "");
-  const overlaps = !events.length || overlapFrom <= overlapTo;
   const [enrollmentDate, setEnrollmentDate] = useState(saved?.enrollmentDate ?? "");
   const [eventDates, setEventDates] = useState(saved?.eventDates ?? {});
-  const oneDate = enrollmentDate || (events.length ? overlapFrom : "2026-02-12");
+  const oneDate = enrollmentDate || "2026-02-12";
   const dateOf = (e) => eventDates[e.name] || e.from;
-  const useOne = !several || enrollment === SAME_EVENTS;
-  const oneError = !events.length
-    ? ""
-    : several && !overlaps
-      ? "No single date falls within all these events. Choose a different date for each event."
-      : oneDate < overlapFrom || oneDate > overlapTo
-        ? several
-          ? `Choose a date between ${range(overlapFrom, overlapTo)}, when all these events run.`
-          : `Choose a date between ${range(events[0].from, events[0].to)}, when ${events[0].name} runs.`
-        : "";
-  const eventError = (e) => (dateOf(e) < e.from || dateOf(e) > e.to ? `Choose a date between ${range(e.from, e.to)}, when ${e.name} runs.` : "");
-  const datesValid = useOne ? !!oneDate && !oneError : events.every((e) => !eventError(e));
+  // Each event has its own enrollment date; registers without an event share one date.
+  const useOne = !events.length;
+  const eventError = (e) => (dateOf(e) < e.from || dateOf(e) > e.to ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.` : "");
+  const datesValid = useOne ? !!oneDate : events.every((e) => !eventError(e));
   const canContinue = step === 0 ? selected.length > 0 : datesValid;
 
   const next = () => {
     if (step === 0) attendanceActions.setMappingRegisters(selected);
     if (step < LAST_STEP) return setStep((s) => s + 1);
     attendanceActions.setMappingOptions({
-      enrollment: useOne ? SAME_EVENTS : PER_EVENT,
+      enrollment: PER_EVENT,
       enrollmentDate: oneDate,
       eventDates: Object.fromEntries(events.map((e) => [e.name, useOne ? oneDate : dateOf(e)])),
     });
@@ -308,27 +288,13 @@ export default function MapTemplate() {
                 <p className="mt-1 text-sm text-muted-foreground">
                   This is the enrollment date. Users appear on the register from this date and can be marked Present or Absent. For users who start later, change their date in the template.
                 </p>
-                {several && (
-                  <div className="mt-4 space-y-3">
-                    {ENROLLMENT_OPTIONS.map((o) => (
-                      <RadioCard key={o.label} label={o.label} text={o.text} selected={enrollment === o.label} onSelect={() => setEnrollment(o.label)} />
-                    ))}
-                  </div>
-                )}
-                {useOne ? (
+                {!events.length ? (
                   <DateField
                     id="enrollment-date"
                     label="Enrollment Date"
                     value={oneDate}
                     onChange={setEnrollmentDate}
-                    hint={
-                      !events.length
-                        ? "The campaign start date is selected by default. You can change it if needed."
-                        : several
-                          ? `All these events run from ${range(overlapFrom, overlapTo)}. The first of these days is selected by default.`
-                          : `The ${events[0].name} start date is selected by default. You can change it if needed.`
-                    }
-                    error={oneError}
+                    hint="The campaign start date is selected by default. You can change it if needed."
                   />
                 ) : (
                   events.map((e) => (
