@@ -634,7 +634,7 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   <EventTable
-                    columns={["Event", <span key="lv" className="flex items-center gap-1.5">{req("Boundary level")} {BoundaryTip}</span>]}
+                    columns={["Event", <span key="lv" className="flex items-center gap-1.5">{req("Boundary Level")} {BoundaryTip}</span>]}
                     template="260px 360px"
                   >
                     {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => (
@@ -706,7 +706,7 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.sessions} checked={freqMode === "same"} onChange={(on) => setFreqMode(on ? "same" : "different")} />}
                   {sameFreq && (
                     <div>
-                      <EventTable columns={["Event", req("Times a day")]} template="260px minmax(0,1fr)">
+                      <EventTable columns={["Event", req("Frequency")]} template="260px minmax(0,1fr)">
                         <EventRow template="260px minmax(0,1fr)">
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
                           <DigitSelect label={"Times a day for all events"} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={shared.frequency} onChange={(frequency) => setShared((x) => ({ ...x, frequency }))} width={320} />
@@ -716,7 +716,7 @@ export default function CustomizeTemplate() {
                   )}
                   {!sameFreq && (
                     <div>
-                    <EventTable columns={["Event", req("Times a day")]} template="260px minmax(0,1fr)">
+                    <EventTable columns={["Event", req("Frequency")]} template="260px minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
                         return (

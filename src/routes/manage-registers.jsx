@@ -220,9 +220,9 @@ export default function ManageRegisters() {
           {registers.some((r) => r.event) && (
             <SelectFilter label="Event" value={draft.event} onChange={setField("event")} options={[...new Set(registers.map((r) => r.event).filter(Boolean))]} allLabel="All events" />
           )}
-          <SelectFilter label="Boundary level" value={draft.level} onChange={setField("level")} options={boundaryLevels(registers)} allLabel="All levels" />
+          <SelectFilter label="Boundary Level" value={draft.level} onChange={setField("level")} options={boundaryLevels(registers)} allLabel="All levels" />
           <SelectFilter
-            label="Attendance frequency"
+            label="Frequency"
             value={draft.frequency}
             onChange={setField("frequency")}
             options={[...new Set(registers.map((r) => r.frequency))].map((f) => ({ value: f, label: frequencyLabel(f) }))}
@@ -330,13 +330,13 @@ export default function ManageRegisters() {
                   </th>
                   <th className="min-w-[200px] px-4 py-3">Register ID</th>
                   <th className="px-4 py-3">Event</th>
-                  <th className="w-[180px] px-4 py-3">Boundary level</th>
+                  <th className="w-[180px] px-4 py-3">Boundary Level</th>
                   <th className="px-4 py-3 text-right">Total users</th>
                   <th className="px-4 py-3 text-right">Active users</th>
                   <th className="px-4 py-3">Unmapped users</th>
-                  <th className="px-4 py-3">Attendance frequency</th>
+                  <th className="px-4 py-3">Frequency</th>
                   <th className="px-4 py-3">Verification</th>
-                  <th className="px-4 py-3">Check-in · check-out by</th>
+                  <th className="px-4 py-3">Timings</th>
                   <th className="px-4 py-3">Attendance officer</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
