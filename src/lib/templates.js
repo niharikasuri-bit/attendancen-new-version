@@ -104,7 +104,7 @@ const SAMPLE_WARDS = [
   "Dengi", "Garga", "Jarmai", "Kantana", "Bashar", "Lamba", "Chip",
   "Kerang", "Doemak", "Kurgwi", "Gindiri", "Ampang", "Jarawa", "Tudun Wada",
 ];
-const SAMPLE_AREAS = {
+export const SAMPLE_AREAS = {
   State: ["Plateau"],
   LGA: ["Kanam", "Wase", "Pankshin", "Shendam", "Mangu", "Jos North"],
   Ward: SAMPLE_WARDS,

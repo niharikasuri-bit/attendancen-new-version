@@ -21,6 +21,7 @@ const EMPTY = {
   mappingUsers: [],
   templateLevels: [],
   templateFrequency: null,
+  templateEvents: [],
   auditLog: [],
   skippedUsers: [],
 };
@@ -180,8 +181,8 @@ export const attendanceActions = {
   },
 
   /** Boundary levels and attendance frequency chosen for the register template. */
-  setRegisterTemplateOptions({ levels, frequency }) {
-    setState({ templateLevels: levels, templateFrequency: frequency });
+  setRegisterTemplateOptions({ levels, frequency, events = [] }) {
+    setState({ templateLevels: levels, templateFrequency: frequency, templateEvents: events });
   },
 
   /** Upserts registers by name. Returns [{ id, created }] in input order. */

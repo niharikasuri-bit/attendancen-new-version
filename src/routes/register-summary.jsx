@@ -15,7 +15,7 @@ export default function RegisterSummary() {
     <TemplateReview
       crumb="Customize your Attendance Register Template"
       templateName="Attendance Register Template"
-      backTo="/attendance/customize?step=1"
+      backTo="/attendance/customize?step=last"
       generateTo="/attendance/upload"
       workbook={workbook}
       guide={REGISTER_COLUMN_GUIDE}
