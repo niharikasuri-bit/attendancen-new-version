@@ -68,27 +68,39 @@ const boundariesAt = (w, level) => (w.scope === "some" && level === lowestLevel(
 const offeredRoles = (w) => MICROPLAN_ROLES.filter((r) => w.levels.includes(r.level));
 
 
-/** Numbered circles joined by a line, edge to edge with the question box: done steps show a tick, the current step is filled. */
+/**
+ * Numbered circles joined by lines, edge to edge with the question box (colours and sizes from the DS Stepper):
+ * done = orange circle with a tick, current = orange circle with its number, upcoming = white circle with a grey ring.
+ * Lines touch the circles: 4px orange up to the current step, 2px grey after it.
+ */
+const lineClass = (k, current) => (k <= current ? "h-1 bg-[#C84C0E]" : "h-0.5 bg-[#D6D5D4]");
 function Stepper({ current }) {
+  const last = STEPS.length - 1;
   return (
     <nav aria-label="Progress" className="mt-5">
-      <ol className="flex w-full items-start">
+      <ol className="grid w-full items-start" style={{ gridTemplateColumns: STEPS.map((_, i) => (i ? "minmax(24px,1fr) auto" : "auto")).join(" ") }}>
         {STEPS.map((s, i) => {
           const done = i < current;
           const on = i === current;
           return (
             <Fragment key={s.id}>
-              {i > 0 && <li role="presentation" aria-hidden="true" className={`mx-3 mt-4 h-0.5 min-w-6 flex-1 -translate-y-1/2 ${i <= current ? "bg-primary" : "bg-border"}`} />}
-              <li aria-current={on ? "step" : undefined} className="flex shrink-0 flex-col items-center">
+              {i > 0 && (
+                <li role="presentation" aria-hidden="true" className="relative h-8">
+                  <span className={`absolute inset-x-0 top-1/2 -translate-y-1/2 ${lineClass(i, current)}`} />
+                </li>
+              )}
+              <li aria-current={on ? "step" : undefined} className="relative flex flex-col items-center">
+                {i > 0 && <span aria-hidden="true" className={`absolute left-0 top-4 -translate-y-1/2 ${lineClass(i, current)}`} style={{ right: "calc(50% + 16px)" }} />}
+                {i < last && <span aria-hidden="true" className={`absolute right-0 top-4 -translate-y-1/2 ${lineClass(i + 1, current)}`} style={{ left: "calc(50% + 16px)" }} />}
                 <span
-                  className={`flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
-                    done || on ? "bg-primary text-primary-foreground" : "border-2 border-border bg-card text-muted-foreground"
+                  className={`relative flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
+                    done || on ? "bg-[#C84C0E] text-white" : "border-2 border-[#D6D5D4] bg-white text-[#707070]"
                   }`}
                 >
                   {done ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : i + 1}
                   {done && <span className="sr-only">Done: </span>}
                 </span>
-                <span className={`mt-2 whitespace-nowrap text-sm ${on ? "font-bold text-heading" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
+                <span className={`mt-2 whitespace-nowrap text-sm ${on ? "font-bold text-[#0B0C0C]" : done ? "text-[#0B0C0C]" : "text-[#505A5F]"}`}>{s.label}</span>
               </li>
             </Fragment>
           );
