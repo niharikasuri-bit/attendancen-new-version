@@ -54,7 +54,8 @@ const STEPS = [
 ];
 
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
-const emptyWindow = () => ({ opens: "", closes: "", outOpens: "", outCloses: "" });
+const RECORDERS = ["Worker checks out in the app", "Recorded at the finishing time", "Supervisor enters it"];
+const emptyWindow = () => ({ opens: "", closes: "", finish: "", recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
 const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, windows: emptyWindows() });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
@@ -64,9 +65,8 @@ const NO_CLOSE = "No closing time";
 const CLOSE_OPTIONS = [NO_CLOSE, ...TIMES];
 const isTime = (v) => !!v && v !== NO_CLOSE;
 const closesEarly = (w) => !!w.opens && isTime(w.closes) && w.closes <= w.opens;
-const outOpensEarly = (w) => !!w.outOpens && (isTime(w.closes) ? w.outOpens < w.closes : !!w.opens && w.outOpens <= w.opens);
-const outClosesEarly = (w) => !!w.outOpens && isTime(w.outCloses) && w.outCloses <= w.outOpens;
-const windowDone = (w) => !!w?.opens && !!w.closes && !!w.outOpens && !!w.outCloses && !closesEarly(w) && !outOpensEarly(w) && !outClosesEarly(w);
+const finishEarly = (w) => !!w.finish && (isTime(w.closes) ? w.finish < w.closes : !!w.opens && w.finish <= w.opens);
+const windowDone = (w) => !!w?.opens && !!w.closes && !!w.finish && !!w.recorder && !closesEarly(w) && !finishEarly(w);
 const windowsDone = (windows, count) => windows.slice(0, count).every(windowDone);
 
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
@@ -626,17 +626,17 @@ export default function CustomizeTemplate() {
               {step === "record" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">For each session, choose when check-in and check-out open, and when they close. Choose "No closing time" to keep either open for the rest of the day.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">For each session, choose when check-in opens and closes, the finishing time, and who records check-out. Choose "No closing time" to keep check-in open until the finishing time.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
                       const targets = sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
                       const countOf = (e) => (e.shared ? sharedCount : sessionCount(setupOf(e.name).frequency));
                       const twice = targets.some((e) => countOf(e) > 1);
-                      const cols = twice ? "minmax(140px,1fr) 150px 150px 150px 150px 150px" : "minmax(140px,1fr) 150px 150px 150px 150px";
+                      const cols = twice ? "minmax(120px,1fr) 130px 140px 150px 140px 250px" : "minmax(120px,1fr) 140px 150px 140px 250px";
                       return (
                         <EventTable
-                          columns={["Event", ...(twice ? ["Session"] : []), "Check-in opens", "Check-in closes", "Check-out opens", "Check-out closes"]}
+                          columns={["Event", ...(twice ? ["Session"] : []), "Check-in opens", "Check-in closes", "Finishing time", "Check-out recorded by"]}
                           template={cols}
                         >
                           {targets.flatMap((e) => {
@@ -669,8 +669,8 @@ export default function CustomizeTemplate() {
                                   )}
                                   <Select label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} />
                                   <Select label={`Check-in closes ${at}`} options={CLOSE_OPTIONS} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
-                                  <Select label={`Check-out opens ${at}`} options={TIMES} value={w.outOpens} onChange={(outOpens) => setWindow(i, { outOpens })} />
-                                  <Select label={`Check-out closes ${at}`} options={CLOSE_OPTIONS} value={w.outCloses} onChange={(outCloses) => setWindow(i, { outCloses })} />
+                                  <Select label={`Finishing time ${at}`} options={TIMES} value={w.finish} onChange={(finish) => setWindow(i, { finish })} />
+                                  <Select label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} />
                                 </div>
                               );
                             });
@@ -684,8 +684,7 @@ export default function CustomizeTemplate() {
                     return (
                       <>
                         {all.some(closesEarly) && <p className="mt-3 text-sm text-destructive">Check-in must close after it opens.</p>}
-                        {all.some(outOpensEarly) && <p className="mt-3 text-sm text-destructive">Check-out must open after check-in closes, or after it opens if check-in has no closing time.</p>}
-                        {all.some(outClosesEarly) && <p className="mt-3 text-sm text-destructive">Check-out must close after it opens.</p>}
+                        {all.some(finishEarly) && <p className="mt-3 text-sm text-destructive">Finishing time must be after check-in closes, or after it opens if check-in has no closing time.</p>}
                       </>
                     );
                   })()}

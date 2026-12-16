@@ -336,7 +336,7 @@ function eventColumns(event) {
     { code: REGISTER_ID, label: "Register ID", width: 22, group: "Register" },
     { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45, group: "Where" },
     ...setup.sessions.flatMap((x, i) => {
-      const group = `${x.name}${x.opens ? (/^\d/.test(x.outCloses ?? "") ? ` · ${x.opens} to ${x.outCloses}` : ` · from ${x.opens}`) : ""}`;
+      const group = `${x.name}${x.opens && x.finish ? ` · ${x.opens} to ${x.finish}` : ""}`;
       return [
         { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group },
         { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 14, group },
