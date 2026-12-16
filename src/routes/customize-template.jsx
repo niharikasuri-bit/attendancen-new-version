@@ -53,7 +53,8 @@ const STEPS = [
   { id: "record", label: "Check-in and Check-out" },
 ];
 
-const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, record: true });
+const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, record: true, checkIn: "", checkOut: "" });
+const timesDone = (t) => !!t.checkIn && !!t.checkOut && t.checkOut > t.checkIn;
 
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
 const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r.level));
@@ -68,8 +69,8 @@ const FREQ_SCOPE = [
   { value: "different", label: "Different number of times for each event", text: "Choose how many times a day attendance is taken for each event separately." },
 ];
 const RECORD_SCOPE = [
-  { value: "same", label: "Same for all events", text: "Choose one setting that applies to every event." },
-  { value: "different", label: "Different for each event", text: "Choose for each event separately." },
+  { value: "same", label: "Same times for all events", text: "Enter one check-in and check-out time that applies to every event." },
+  { value: "different", label: "Different times for each event", text: "Enter the check-in and check-out time for each event separately." },
 ];
 
 /**
@@ -117,15 +118,13 @@ function Stepper({ current }) {
 /** Dropdown with a checkbox for each option and an optional Select All row. */
 function MultiSelect({ label, placeholder, options, selected, onChange, selectAll = true }) {
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
   const ref = useRef(null);
-  const toggleOpen = () => {
-    // Open upward when the space below is covered by the footer bar.
-    if (!open && ref.current) setUp(window.innerHeight - ref.current.getBoundingClientRect().bottom < 320);
-    setOpen((o) => !o);
-  };
+  const listRef = useRef(null);
+  const toggleOpen = () => setOpen((o) => !o);
   useEffect(() => {
     if (!open) return;
+    // Opens downward; scroll so the whole list sits above the footer bar.
+    listRef.current?.scrollIntoView({ block: "nearest" });
     const onPointer = (e) => !ref.current?.contains(e.target) && setOpen(false);
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", onPointer);
@@ -152,8 +151,8 @@ function MultiSelect({ label, placeholder, options, selected, onChange, selectAl
         {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
       </button>
       {open && (
-        <div className={`absolute z-40 w-full min-w-[240px] ${up ? "bottom-full mb-1" : "mt-1"}`}>
-          <div className="max-h-72 overflow-auto rounded-md border border-border bg-card shadow-lg">
+        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[240px] pb-28">
+          <div className="pointer-events-auto max-h-72 overflow-auto rounded-md border border-border bg-card shadow-lg">
           {selectAll && options.length > 1 && (
             <button
               type="button"
@@ -283,7 +282,7 @@ export default function CustomizeTemplate() {
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
   const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: null }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
-  const [sharedRecord, setSharedRecord] = useState(() => (first?.recordMode === "same" ? first.record : true));
+  const [sharedTimes, setSharedTimes] = useState(() => (first?.recordMode === "same" ? { checkIn: first.checkIn, checkOut: first.checkOut } : { checkIn: "", checkOut: "" }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
 
@@ -295,7 +294,7 @@ export default function CustomizeTemplate() {
   const sameRecord = single || recordMode === "same";
   const setupOf = (name) => {
     const s = { ...newEventSetup(), ...setups[name] };
-    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? { record: sharedRecord } : {}) };
+    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
   };
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
@@ -307,6 +306,8 @@ export default function CustomizeTemplate() {
         return sameWhere ? sharedLevels.length > 0 : picked.every((e) => setupOf(e.name).levels.length > 0);
       case "who":
         return picked.every((e) => setupOf(e.name).roles.length > 0);
+      case "record":
+        return sameRecord ? timesDone(sharedTimes) : picked.every((e) => timesDone(setupOf(e.name)));
       case "sessions":
         return sameFreq ? !!shared.frequency : picked.every((e) => !!setupOf(e.name).frequency);
       default:
@@ -536,8 +537,8 @@ export default function CustomizeTemplate() {
 
               {step === "record" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Should check-in and check-out times be recorded?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose whether the time workers check in and check out is recorded.</p>
+                  <h2 className="text-2xl font-bold text-heading">What are the check-in and check-out times?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Enter the time workers check in and the time they check out.</p>
                   {!single && (
                     <div className="mt-4 space-y-3">
                       {RECORD_SCOPE.map((o) => (
@@ -545,23 +546,24 @@ export default function CustomizeTemplate() {
                       ))}
                     </div>
                   )}
-                  {sameRecord ? (
-                    <div className={single ? "" : "mt-6 border-t border-border pt-1"}>
-                      <Field label="Record check-in and check-out times">
-                        <Switch label="Record check-in and check-out times" checked={sharedRecord} onChange={setSharedRecord} />
-                      </Field>
-                    </div>
-                  ) : (
-                    <div className="mt-6 border-t border-border">
-                    <EventTable columns={["Event", "Record check-in and check-out times"]} template="220px minmax(0,1fr)">
-                      {picked.map((e) => (
-                        <EventRow key={e.name} template="220px minmax(0,1fr)">
-                          <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                          <Switch label={`Record check-in and check-out times for ${e.name}`} checked={setupOf(e.name).record} onChange={(record) => update(e.name, { record })} />
-                        </EventRow>
-                      ))}
+                  <div className={single ? "" : "mt-6 border-t border-border"}>
+                    <EventTable columns={["Event", "Check-in time", "Check-out time"]} template="minmax(0,1fr) 170px 170px">
+                      {(sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
+                        const t = e.shared ? sharedTimes : setupOf(e.name);
+                        const set = (patch) => (e.shared ? setSharedTimes((x) => ({ ...x, ...patch })) : update(e.name, patch));
+                        const suffix = e.shared ? "for all events" : `for ${e.name}`;
+                        return (
+                          <EventRow key={e.name} template="minmax(0,1fr) 170px 170px">
+                            <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
+                            <input type="time" aria-label={`Check-in time ${suffix}`} value={t.checkIn} onChange={(ev) => set({ checkIn: ev.target.value })} className={dateClass} />
+                            <input type="time" aria-label={`Check-out time ${suffix}`} value={t.checkOut} onChange={(ev) => set({ checkOut: ev.target.value })} className={dateClass} />
+                          </EventRow>
+                        );
+                      })}
                     </EventTable>
-                    </div>
+                  </div>
+                  {(sameRecord ? [sharedTimes] : picked.map((e) => setupOf(e.name))).some((t) => t.checkIn && t.checkOut && t.checkOut <= t.checkIn) && (
+                    <p className="mt-3 text-sm text-destructive">Check-out time must be after check-in time.</p>
                   )}
                 </>
               )}

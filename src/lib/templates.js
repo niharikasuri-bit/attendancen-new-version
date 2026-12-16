@@ -272,7 +272,7 @@ export const REGISTER_COLUMN_GUIDE = {
 export const REGISTER_COLUMN_GROUPS = [
   { pattern: /^(State|LGA|Ward|Settlement)( – .+)?$/, label: "Where", help: "From your setup: the boundary of this register." },
   { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
-  { pattern: / · (Check-in|Check-out|Present or Absent)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled while marking." },
+  { pattern: / · (Check-in|Check-out|Present or Absent)( \(.+\))?$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled while marking." },
   { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "system", help: "Filled by the app while marking." },
   {
     pattern: /^(Country|Province|District|Administrative Post|Locality|Village)$/,
@@ -343,8 +343,8 @@ function eventColumns(event) {
       ...(setup.record === false
         ? [{ code: SESSION_CODE(i, "STATUS"), label: `${x.name} · Present or Absent`, width: 26 }]
         : [
-            { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 22 },
-            { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 22 },
+            { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in${setup.checkIn ? ` (${setup.checkIn})` : ""}`, width: 24 },
+            { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out${setup.checkOut ? ` (${setup.checkOut})` : ""}`, width: 24 },
           ]),
       ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, width: 22 }] : []),
       ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 18 }] : []),
