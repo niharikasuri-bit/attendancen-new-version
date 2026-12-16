@@ -47,7 +47,7 @@ const MICROPLAN_ROLES = [
 /** One screen per step; every screen covers all events at once. */
 const STEPS = [
   { id: "events", label: "Events" },
-  { id: "where", label: "Boundaries" },
+  { id: "where", label: "Boundary Level" },
   { id: "who", label: "Attendees" },
   { id: "marking", label: "Marking" },
   { id: "sessions", label: "Times a Day" },
@@ -87,7 +87,7 @@ const SAME_LABEL = {
  * Lines touch the circles: 4px orange up to the current step, 2px grey after it.
  */
 const lineClass = (k, current) => (k <= current ? "h-1 bg-[#C84C0E]" : "h-0.5 bg-[#D6D5D4]");
-function Stepper({ current }) {
+function Stepper({ current, onSelect }) {
   const last = STEPS.length - 1;
   return (
     <nav aria-label="Progress" className="mt-5">
@@ -105,15 +105,28 @@ function Stepper({ current }) {
               <li aria-current={on ? "step" : undefined} className="relative flex flex-col items-center">
                 {i > 0 && <span aria-hidden="true" className={`absolute left-0 top-4 -translate-y-1/2 ${lineClass(i, current)}`} style={{ right: "calc(50% + 16px)" }} />}
                 {i < last && <span aria-hidden="true" className={`absolute right-0 top-4 -translate-y-1/2 ${lineClass(i + 1, current)}`} style={{ left: "calc(50% + 16px)" }} />}
-                <span
-                  className={`relative flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
-                    done || on ? "bg-[#C84C0E] text-white" : "border-2 border-[#D6D5D4] bg-white text-[#707070]"
-                  }`}
-                >
-                  {done ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : i + 1}
-                  {done && <span className="sr-only">Done: </span>}
-                </span>
-                <span className={`mt-2 whitespace-nowrap text-sm ${on ? "font-bold text-[#0B0C0C]" : done ? "text-[#0B0C0C]" : "text-[#505A5F]"}`}>{s.label}</span>
+                {(() => {
+                  // Done and current (orange) steps can be opened again; upcoming steps cannot.
+                  const Tag = done || on ? "button" : "div";
+                  return (
+                    <Tag
+                      {...(Tag === "button" ? { type: "button", onClick: () => onSelect(i) } : {})}
+                      className={`group relative flex flex-col items-center rounded-md outline-offset-4 ${Tag === "button" ? "cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C84C0E]" : ""}`}
+                    >
+                      <span
+                        className={`relative flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
+                          done || on ? "bg-[#C84C0E] text-white" : "border-2 border-[#D6D5D4] bg-white text-[#707070]"
+                        }`}
+                      >
+                        {done ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : i + 1}
+                      </span>
+                      <span className={`mt-2 whitespace-nowrap text-sm ${on ? "font-bold text-[#0B0C0C]" : done ? "text-[#0B0C0C] group-hover:underline" : "text-[#505A5F]"}`}>
+                        {done && <span className="sr-only">Done: </span>}
+                        {s.label}
+                      </span>
+                    </Tag>
+                  );
+                })()}
               </li>
             </Fragment>
           );
@@ -551,7 +564,7 @@ export default function CustomizeTemplate() {
             </p>
           </div>
 
-          <Stepper current={stepIndex} />
+          <Stepper current={stepIndex} onSelect={setStepIndex} />
 
           <div className="mt-5">
             <div className="rounded-lg border border-border bg-card px-8 py-6">
