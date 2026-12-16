@@ -56,7 +56,12 @@ const STEPS = [
 
 // Working hours, every 30 minutes from 05:00 to 22:00.
 const TIMES = Array.from({ length: 35 }, (_, i) => `${String(5 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
-const RECORDERS = ["Worker checks out in the app", "Recorded when check-in closes", "Supervisor enters it"];
+// Who records check-out: the name shows in the field, the description under it in the list (like Times a Day).
+const RECORDERS = [
+  { name: "Worker", description: "The worker checks out in the app when they finish" },
+  { name: "Supervisor", description: "The supervisor enters the check-out time for each worker" },
+  { name: "Same as check-in closes", description: "No one checks out; the check-in closing time is used as check-out" },
+];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
 const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: "Once a day", windows: emptyWindows() });
@@ -396,7 +401,7 @@ function EventRow({ template, children }) {
 function NotRecorded({ what, full = false }) {
   return (
     <span className={`${full ? "col-span-full" : "col-span-full col-start-2"} flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]`}>
-      {full ? "Not recorded, because check-in is off" : `${what} not recorded`}
+      {`No ${what} for this session`}
     </span>
   );
 }
@@ -763,17 +768,17 @@ export default function CustomizeTemplate() {
                                         <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
                                       </>
                                     ) : (
-                                      <NotRecorded what="Check-in" />
+                                      <NotRecorded what="check-in" />
                                     )}
                                   </div>
                                   <div className={outBlock}>
                                     {w.checkIn ? <Switch label={`Record check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} /> : null}
                                     {!w.checkIn ? (
-                                      <NotRecorded what="Session" full />
+                                      <NotRecorded what="check-out" full />
                                     ) : w.checkOut ? (
                                       <DigitSelect label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} />
                                     ) : (
-                                      <NotRecorded what="Check-out" />
+                                      <NotRecorded what="check-out" />
                                     )}
                                   </div>
                                   <span />
