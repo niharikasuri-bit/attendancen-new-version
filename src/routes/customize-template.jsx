@@ -353,6 +353,16 @@ function CheckToggle({ label, name, checked, onChange }) {
   );
 }
 
+/** Column or field label with a red asterisk for a required answer. */
+const req = (text) => (
+  <span key={text}>
+    {text}
+    <span className="text-[#B91900]" aria-hidden="true">
+      {" "}*
+    </span>
+  </span>
+);
+
 function SameCheckbox({ label, checked, onChange }) {
   return (
     <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className={`mt-5 flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left ${checked ? "border-[#F2D5C7] bg-[#FBEEE8]" : "border-[#D6D5D4] bg-[#FAFAFA]"}`}>
@@ -423,7 +433,8 @@ export default function CustomizeTemplate() {
   const sameWhere = single || whereMode === "same";
   const sameRoles = single || (sameWhere && rolesMode === "same");
   const sameFreq = single || freqMode === "same";
-  const sameRecord = single || recordMode === "same";
+  // One marking window for all events only makes sense when every event has the same number of sessions.
+  const sameRecord = single || (sameFreq && recordMode === "same");
   const setupOf = (name) => {
     const s = { ...newEventSetup(), ...setups[name] };
     return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
@@ -513,7 +524,7 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Which events should the attendance template include?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Select the events and enter the dates each one runs.</p>
-                  <EventTable columns={["Event", "Start date", "End date"]} template="260px 170px 170px">
+                  <EventTable columns={["Event", req("Start date"), req("End date")]} template="260px 170px 170px">
                     {events.map((e, i) => {
                       const set = (patch) => setEvents((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
                       return (
@@ -545,7 +556,7 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   <EventTable
-                    columns={["Event", <span key="lv" className="flex items-center gap-1.5">Boundary level {BoundaryTip}</span>]}
+                    columns={["Event", <span key="lv" className="flex items-center gap-1.5">{req("Boundary level")} {BoundaryTip}</span>]}
                     template="260px minmax(0,1fr)"
                   >
                     {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => (
@@ -570,7 +581,7 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
                   {sameWhere && !single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable columns={["Event", "Roles"]} template="260px minmax(0,1fr)">
+                    <EventTable columns={["Event", req("Roles")]} template="260px minmax(0,1fr)">
                       {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const levels = e.shared ? sharedLevels : setupOf(e.name).levels;
                         return (
@@ -617,7 +628,7 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.sessions} checked={freqMode === "same"} onChange={(on) => setFreqMode(on ? "same" : "different")} />}
                   {sameFreq && (
                     <div>
-                      <EventTable columns={["Event", "Times a day"]} template="260px minmax(0,1fr)">
+                      <EventTable columns={["Event", req("Times a day")]} template="260px minmax(0,1fr)">
                         <EventRow template="260px minmax(0,1fr)">
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
                           <div className="flex items-center gap-4">
@@ -630,7 +641,7 @@ export default function CustomizeTemplate() {
                   )}
                   {!sameFreq && (
                     <div>
-                    <EventTable columns={["Event", "Times a day"]} template="260px minmax(0,1fr)">
+                    <EventTable columns={["Event", req("Times a day")]} template="260px minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
                         return (
@@ -653,7 +664,7 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">For each session, turn on check-in and check-out as needed. Set when check-in opens and closes, and who records check-out.</p>
-                  {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
+                  {!single && sameFreq && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
                       const targets = sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
@@ -670,12 +681,12 @@ export default function CustomizeTemplate() {
                             {twice && <span className="self-center">Session</span>}
                             <div className={inBlock}>
                               <span />
-                              <span>Check-in opens</span>
-                              <span>Check-in closes</span>
+                              {req("Check-in opens")}
+                              {req("Check-in closes")}
                             </div>
                             <div className={outBlock}>
                               <span />
-                              <span>Who records check-out</span>
+                              {req("Who records check-out")}
                             </div>
                             <span />
                           </div>
@@ -700,11 +711,6 @@ export default function CustomizeTemplate() {
                                   {twice && (
                                     <span className="self-center text-sm text-foreground">
                                       {name}
-                                      {e.shared && !sameFreq && i > 0 && (
-                                        <span className="mt-0.5 block text-xs text-[#505A5F]">
-                                          {picked.filter((p) => sessionCount(setupOf(p.name).frequency) > i).map((p) => p.name).join(", ")} only
-                                        </span>
-                                      )}
                                     </span>
                                   )}
                                   <div className={inBlock}>
