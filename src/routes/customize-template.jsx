@@ -117,6 +117,68 @@ function Stepper({ current }) {
 }
 
 /** Dropdown with a checkbox for each option and an optional Select All row. */
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+
+/** Single-choice dropdown in the same style as the boundary and role dropdowns; opens downward. */
+function Select({ label, placeholder = "Select", options, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const listRef = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.scrollIntoView({ block: "nearest" });
+    // Long lists (times) start at the chosen value, or at the working morning.
+    const list = listRef.current?.firstElementChild;
+    const start = list?.querySelector('[aria-selected="true"]') ?? list?.querySelector('[data-value="06:00"]');
+    if (list && start) list.scrollTop = start.offsetTop - 4;
+    const onPointer = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative min-w-0">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5 text-left text-sm ${open ? "border-primary" : "border-input"}`}
+      >
+        <span className={`truncate ${value ? "text-foreground" : "text-muted-foreground"}`}>{value || placeholder}</span>
+        {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
+      </button>
+      {open && (
+        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[140px] pb-28">
+          <div role="listbox" aria-label={label} className="pointer-events-auto relative max-h-60 overflow-auto rounded-md border border-border bg-card shadow-lg">
+            {options.map((o) => (
+              <button
+                key={o}
+                type="button"
+                role="option"
+                data-value={o}
+                aria-selected={value === o}
+                onClick={() => {
+                  onChange(o);
+                  setOpen(false);
+                }}
+                className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${value === o ? "bg-selected-bg font-semibold text-heading" : "text-foreground"}`}
+              >
+                {o}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MultiSelect({ label, placeholder, options, selected, onChange, selectAll = true }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -556,76 +618,51 @@ export default function CustomizeTemplate() {
               {step === "record" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">For each session, enter when check-in opens and closes, the finishing time, and who records check-out.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">For each session, choose when check-in opens and closes, when check-out is, and who records check-out.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable columns={["Event", "Marking window"]} template="260px minmax(0,1fr)">
-                      {(sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
-                        const x = e.shared ? sharedTimes : setupOf(e.name);
-                        const count = e.shared ? sharedCount : sessionCount(x.frequency);
-                        const setWindow = (i, patch) => {
-                          const windows = x.windows.map((w, k) => (k === i ? { ...w, ...patch } : w));
-                          return e.shared ? setSharedTimes({ windows }) : update(e.name, { windows });
-                        };
-                        const suffix = e.shared ? "for all events" : `for ${e.name}`;
-                        return (
-                          <EventRow key={e.name} template="260px minmax(0,1fr)">
-                            <span className="pt-2 text-sm font-semibold text-foreground">{e.name}</span>
-                            <div className="grid gap-2 py-1">
-                              {x.windows.slice(0, count).map((w, i) => {
-                                const name = `Session ${i + 1}`;
-                                const id = `${e.shared ? "all" : e.name.replace(/\W/g, "")}-${i}`;
-                                const field = (key, label, input) => (
-                                  <label htmlFor={`${id}-${key}`} className="grid gap-1">
-                                    <span className="text-xs font-semibold text-[#505A5F]">{label}</span>
-                                    {input}
-                                  </label>
-                                );
-                                return (
-                                  <section key={i} aria-label={`${name} ${suffix}`} className="rounded-md border border-border bg-[#FAFAFA] px-4 py-3">
-                                    {count > 1 && <h3 className="mb-2 text-sm font-bold text-foreground">{name}</h3>}
-                                    <div className="flex flex-wrap gap-x-10 gap-y-3">
-                                      <fieldset>
-                                        <legend className="mb-1.5 text-sm font-semibold text-foreground">Check-in</legend>
-                                        <div className="grid grid-cols-[130px_130px] gap-3">
-                                          {field("opens", "Opens", <input id={`${id}-opens`} type="time" value={w.opens} onChange={(ev) => setWindow(i, { opens: ev.target.value })} className={dateClass} />)}
-                                          {field("closes", "Closes", <input id={`${id}-closes`} type="time" value={w.closes} onChange={(ev) => setWindow(i, { closes: ev.target.value })} className={dateClass} />)}
-                                        </div>
-                                      </fieldset>
-                                      <fieldset>
-                                        <legend className="mb-1.5 text-sm font-semibold text-foreground">Check-out</legend>
-                                        <div className="grid grid-cols-[130px_250px] gap-3">
-                                          {field("finish", "Finishing time", <input id={`${id}-finish`} type="time" value={w.finish} onChange={(ev) => setWindow(i, { finish: ev.target.value })} className={dateClass} />)}
-                                          {field(
-                                            "recorder",
-                                            "Who records it",
-                                            <select id={`${id}-recorder`} value={w.recorder} onChange={(ev) => setWindow(i, { recorder: ev.target.value })} className={dateClass}>
-                                              <option value="" disabled>
-                                                Select...
-                                              </option>
-                                              {RECORDERS.map((r) => (
-                                                <option key={r}>{r}</option>
-                                              ))}
-                                            </select>,
-                                          )}
-                                        </div>
-                                      </fieldset>
-                                    </div>
-                                  </section>
-                                );
-                              })}
-                            </div>
-                          </EventRow>
-                        );
-                      })}
-                    </EventTable>
+                    {(() => {
+                      const targets = sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
+                      const countOf = (e) => (e.shared ? sharedCount : sessionCount(setupOf(e.name).frequency));
+                      const twice = targets.some((e) => countOf(e) > 1);
+                      const cols = twice ? "minmax(140px,1fr) 90px 130px 130px 130px 250px" : "minmax(140px,1fr) 130px 130px 130px 250px";
+                      return (
+                        <EventTable
+                          columns={["Event", ...(twice ? ["Session"] : []), "Check-in opens", "Check-in closes", "Check-out time", "Check-out recorded by"]}
+                          template={cols}
+                        >
+                          {targets.flatMap((e) => {
+                            const x = e.shared ? sharedTimes : setupOf(e.name);
+                            const setWindow = (i, patch) => {
+                              const windows = x.windows.map((w, k) => (k === i ? { ...w, ...patch } : w));
+                              return e.shared ? setSharedTimes({ windows }) : update(e.name, { windows });
+                            };
+                            const suffix = e.shared ? "for all events" : `for ${e.name}`;
+                            return x.windows.slice(0, countOf(e)).map((w, i) => {
+                              const name = `Session ${i + 1}`;
+                              const at = twice ? `${name} ${suffix}` : suffix;
+                              return (
+                                <div key={`${e.name}-${i}`} className={`grid items-center gap-4 px-4 py-2 ${i === 0 ? "border-t border-border" : ""}`} style={{ gridTemplateColumns: cols }}>
+                                  <span className="text-sm font-semibold text-foreground">{i === 0 ? e.name : ""}</span>
+                                  {twice && <span className="text-sm text-foreground">{name}</span>}
+                                  <Select label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} />
+                                  <Select label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
+                                  <Select label={`Check-out time ${at}`} options={TIMES} value={w.finish} onChange={(finish) => setWindow(i, { finish })} />
+                                  <Select label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} />
+                                </div>
+                              );
+                            });
+                          })}
+                        </EventTable>
+                      );
+                    })()}
                   </div>
                   {(() => {
                     const all = sameRecord ? sharedTimes.windows : picked.flatMap((e) => setupOf(e.name).windows);
                     return (
                       <>
                         {all.some(closesEarly) && <p className="mt-3 text-sm text-destructive">Check-in must close after it opens.</p>}
-                        {all.some(finishEarly) && <p className="mt-3 text-sm text-destructive">Finishing time must be after check-in opens.</p>}
+                        {all.some(finishEarly) && <p className="mt-3 text-sm text-destructive">Check-out time must be after check-in opens.</p>}
                       </>
                     );
                   })()}
