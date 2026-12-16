@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
@@ -68,7 +68,7 @@ const boundariesAt = (w, level) => (w.scope === "some" && level === lowestLevel(
 const offeredRoles = (w) => MICROPLAN_ROLES.filter((r) => w.levels.includes(r.level));
 
 
-/** Numbered circles joined by a line: done steps show a tick, the current step is filled. */
+/** Numbered circles joined by a line, edge to edge with the question box: done steps show a tick, the current step is filled. */
 function Stepper({ current }) {
   return (
     <nav aria-label="Progress" className="mt-5">
@@ -77,18 +77,20 @@ function Stepper({ current }) {
           const done = i < current;
           const on = i === current;
           return (
-            <li key={s.id} aria-current={on ? "step" : undefined} className="relative flex min-w-0 flex-1 flex-col items-center">
-              {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 ${i <= current ? "bg-primary" : "bg-border"}`} />}
-              <span
-                className={`relative z-10 flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
-                  done || on ? "bg-primary text-primary-foreground" : "border-2 border-border bg-card text-muted-foreground"
-                }`}
-              >
-                {done ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : i + 1}
-                {done && <span className="sr-only">Done: </span>}
-              </span>
-              <span className={`mt-2 text-center text-sm ${on ? "font-bold text-heading" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
-            </li>
+            <Fragment key={s.id}>
+              {i > 0 && <li role="presentation" aria-hidden="true" className={`mx-3 mt-4 h-0.5 min-w-6 flex-1 -translate-y-1/2 ${i <= current ? "bg-primary" : "bg-border"}`} />}
+              <li aria-current={on ? "step" : undefined} className="flex shrink-0 flex-col items-center">
+                <span
+                  className={`flex size-8 items-center justify-center rounded-full text-sm font-semibold ${
+                    done || on ? "bg-primary text-primary-foreground" : "border-2 border-border bg-card text-muted-foreground"
+                  }`}
+                >
+                  {done ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : i + 1}
+                  {done && <span className="sr-only">Done: </span>}
+                </span>
+                <span className={`mt-2 whitespace-nowrap text-sm ${on ? "font-bold text-heading" : done ? "text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
+              </li>
+            </Fragment>
           );
         })}
       </ol>
