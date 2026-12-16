@@ -272,8 +272,8 @@ export const REGISTER_COLUMN_GUIDE = {
 export const REGISTER_COLUMN_GROUPS = [
   { pattern: /^(State|LGA|Ward|Settlement)( – .+)?$/, label: "Where", help: "From your setup: the boundary of this register." },
   { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
-  { pattern: / · (Check-in|Check-out|Present or Absent)( \(.+\))?$/, label: "Present or Absent", tone: "marking", help: "Empty now. Filled during the event, within the marking window shown in brackets." },
-  { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign", tone: "marking", help: "Empty now. Filled during the event." },
+  { pattern: / · (Check-in|Check-out)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled during the event, within the session times shown above." },
+  { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "marking", help: "Empty now. Filled during the event." },
   {
     pattern: /^(Country|Province|District|Administrative Post|Locality|Village)$/,
     label: "Boundary (Country → Village)",
@@ -295,8 +295,7 @@ function nextRegisterIds(count) {
 
 const LEVEL_ORDER = ["State", "LGA", "Ward", "Settlement"];
 const SESSION_CODE = (i, part) => `HCM_ATTENDANCE_SESSION_${i + 1}_${part}`;
-const EVENT_NAME = "HCM_ATTENDANCE_EVENT_NAME";
-const EVENT_DATES = "HCM_ATTENDANCE_EVENT_DATES";
+const TOTAL_HOURS = "HCM_ATTENDANCE_TOTAL_HOURS";
 
 /** The area's chain of parents, e.g. { State, LGA, Ward, Settlement } for a settlement. */
 function areaChain(level, name) {
@@ -334,19 +333,18 @@ function eventColumns(event) {
   const { setup } = event;
   const levels = LEVEL_ORDER.filter((l) => setup.levels.includes(l));
   return [
-    { code: REGISTER_ID, label: "Register ID", width: 22 },
-    { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45 },
-    { code: EVENT_NAME, label: "Event", width: 22 },
-    { code: EVENT_DATES, label: "Dates", width: 20 },
-    ...setup.sessions.flatMap((x, i) => [
-      {
-        code: SESSION_CODE(i, "STATUS"),
-        label: `${x.name} · Present or Absent${x.start && x.end ? ` (${x.start}–${x.end})` : ""}`,
-        width: 30,
-      },
-      ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, width: 22 }] : []),
-      ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 18 }] : []),
-    ]),
+    { code: REGISTER_ID, label: "Register ID", width: 22, group: "Register" },
+    { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45, group: "Where" },
+    ...setup.sessions.flatMap((x, i) => {
+      const group = `${x.name}${x.start && x.end ? ` · ${x.start} to ${x.end}` : ""}`;
+      return [
+        { code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group },
+        { code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, width: 14, group },
+        ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, note: "accuracy, PIN fallback, successful attempts", width: 30, group }] : []),
+        ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 12, group }] : []),
+      ];
+    }),
+    { code: TOTAL_HOURS, label: "Total hours", width: 14, group: "Day" },
     { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
@@ -361,9 +359,9 @@ function eventInstructions(events) {
     ...events.map((e) => `• ${e.name}: ${eventDates(e)} · ${e.setup.sessions.length} ${e.setup.sessions.length === 1 ? "session" : "sessions"}`),
     "",
     "1. There is one tab for each event, with one row for each register.",
-    "2. The boundary, Event and Dates columns are filled in from your setup and cannot be changed.",
+    "2. The boundary column is filled in from your setup and cannot be changed.",
     "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
-    "4. Present or Absent, Face and Sign are empty now. They are filled during the event; Present or Absent within the marking window shown in brackets.",
+    "4. Check-in, Check-out, Face, Sign and Total hours are empty now. They are filled during the event, within the session times shown above each session.",
     "5. Upload the file back to the system to create the registers.",
   ].join("\n");
 }
@@ -399,8 +397,6 @@ function buildEventTemplate(events) {
             put(BOUNDARY_LEVEL, a.level);
             put(BOUNDARY_CODE, a.code);
             put(REGISTER_SESSIONS, e.setup.sessions.length);
-            put(EVENT_NAME, e.name);
-            put(EVENT_DATES, eventDates(e));
             return row;
           }),
         };

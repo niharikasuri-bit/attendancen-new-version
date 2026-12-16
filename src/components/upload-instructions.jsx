@@ -59,6 +59,19 @@ export function SheetTable({ sheet, toneFor, minRows = MIN_PREVIEW_ROWS }) {
           ))}
           <th className="w-full border-b border-border bg-muted" />
         </tr>
+        {columns.some((c) => c.group) && (
+          <tr>
+            <th className="sticky left-0 z-30 border-b border-r border-border bg-muted" />
+            {columns
+              .reduce((spans, c) => (spans.length && spans[spans.length - 1].group === c.group ? (spans[spans.length - 1].span++, spans) : [...spans, { group: c.group, span: 1, code: c.code }]), [])
+              .map((g) => (
+                <th key={g.code} colSpan={g.span} className="whitespace-nowrap border-b border-r border-border bg-selected-bg px-2 py-1.5 text-left font-bold text-heading">
+                  {g.group}
+                </th>
+              ))}
+            <th className="border-b border-border bg-card" />
+          </tr>
+        )}
         <tr>
           <th className="sticky left-0 z-30 border-b border-r border-border bg-muted px-2 py-1.5 text-center font-medium text-muted-foreground">2</th>
           {columns.map((c) => (
@@ -70,8 +83,9 @@ export function SheetTable({ sheet, toneFor, minRows = MIN_PREVIEW_ROWS }) {
                 c.tone ? COLUMN_TONES[c.tone].header : "bg-selected-bg text-heading"
               } ${c.wrap ? "whitespace-pre-wrap font-normal leading-relaxed" : "whitespace-nowrap"}`}
             >
-              {c.label}
+              {c.group && c.label.includes(" · ") ? c.label.split(" · ").pop() : c.label}
               {c.format && <span className="font-normal text-muted-foreground"> ({c.format})</span>}
+              {c.note && <span className="block font-normal text-muted-foreground">{c.note}</span>}
               {c.tone && (
                 <span
                   className={`mt-1 block w-fit whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ring-black/10 ${COLUMN_TONES[c.tone].band}`}
