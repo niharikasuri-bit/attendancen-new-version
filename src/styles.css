@@ -144,3 +144,26 @@
 .digit-toggle-btn-wrap:not(.checked) .digit-toggle-label {
   color: #505a5f;
 }
+
+/* DIGIT dropdown with descriptions: the option name matches the field text (16px), as in the DS component;
+   the library's 20px is too large and its #787878 grey is below AA contrast. */
+.digit-dropdown-item .option-des-container .main-option.nestedtextdropdown {
+  font-size: 1rem;
+  color: #505a5f;
+}
+.digit-dropdown-item.nestedtextdropdown {
+  color: #505a5f !important;
+  min-height: 0;
+}
+.digit-dropdown-item.nestedtextdropdown .option-des-container {
+  align-items: flex-start;
+  text-align: left;
+}
+.digit-dropdown-item.nestedtextdropdown .option-description {
+  text-align: left;
+  padding-left: 0;
+  margin-left: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: #505a5f;
+}
