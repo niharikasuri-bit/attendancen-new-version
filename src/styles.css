@@ -149,10 +149,10 @@
    the library's 20px is too large and its #787878 grey is below AA contrast. */
 .digit-dropdown-item .option-des-container .main-option.nestedtextdropdown {
   font-size: 1rem;
-  color: #505a5f;
+  color: #363636;
 }
 .digit-dropdown-item.nestedtextdropdown {
-  color: #505a5f !important;
+  color: #363636 !important;
   min-height: 0;
 }
 .digit-dropdown-item.nestedtextdropdown .option-des-container {
@@ -166,4 +166,9 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: #505a5f;
+}
+
+/* Input and dropdown borders use #505A5F, as on the other fields in this flow. */
+.digit-dropdown-select:not(.digit-dropdown-select-active) {
+  border-color: #505a5f;
 }

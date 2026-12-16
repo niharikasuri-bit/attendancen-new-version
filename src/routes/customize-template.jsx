@@ -154,7 +154,7 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5 text-left text-sm ${open ? "border-primary" : "border-input"}`}
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5 text-left text-sm ${open ? "border-primary" : "border-[#505A5F]"}`}
       >
         <span className={`truncate ${value ? "text-foreground" : "text-muted-foreground"}`}>{value || placeholder}</span>
         {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
@@ -237,7 +237,7 @@ function MultiSelect({ label, placeholder, options, selected, onChange, selectAl
         aria-label={label}
         onClick={toggleOpen}
         aria-expanded={open}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5 text-left text-sm ${open ? "border-primary" : "border-input"}`}
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5 text-left text-sm ${open ? "border-primary" : "border-[#505A5F]"}`}
       >
         <span className={`truncate ${selected.length ? "text-foreground" : "text-muted-foreground"}`}>
           {selected.length ? (selected.length > 3 ? `${selected.length} selected` : selected.join(", ")) : placeholder}
@@ -346,13 +346,10 @@ function EventRow({ template, children }) {
 
 
 /** A "same for all events" checkbox: ticked = one row for all events, unticked = a row per event. */
-/** A ticked box with a visible label, used to turn check-in or check-out on for a session. */
-function CheckToggle({ label, name, checked, onChange }) {
+/** Fills the cells of a switched-off check-in or check-out, so the row never looks half empty. */
+function NotRecorded({ what }) {
   return (
-    <button type="button" role="checkbox" aria-checked={checked} aria-label={name} onClick={() => onChange(!checked)} className="flex items-center gap-2 text-left text-sm text-[#0B0C0C]">
-      <Checkbox checked={checked} size="size-4" />
-      {label}
-    </button>
+    <span className="col-span-full col-start-2 flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]">{what} not recorded</span>
   );
 }
 
@@ -669,8 +666,8 @@ export default function CustomizeTemplate() {
                       const twice = targets.some((e) => countOf(e) > 1);
                       const lead = twice ? "150px 90px" : "150px";
                       const cols = `${lead} auto auto minmax(0,1fr)`;
-                      const inBlock = "grid grid-cols-[56px_120px_120px] items-center gap-x-3 gap-y-1 py-2.5";
-                      const outBlock = "grid grid-cols-[56px_270px] items-center gap-x-3 gap-y-1 border-l border-border py-2.5 pl-6";
+                      const inBlock = "grid grid-cols-[76px_120px_120px] items-center gap-x-3 gap-y-1 py-2.5";
+                      const outBlock = "grid grid-cols-[76px_270px] items-center gap-x-3 gap-y-1 border-l border-border py-2.5 pl-6";
                       return (
                         <div className="mt-5 rounded-md border border-border">
                           <div className="grid items-stretch gap-x-6 rounded-t-md bg-muted px-4 text-xs font-bold text-foreground" style={{ gridTemplateColumns: cols }}>
@@ -713,13 +710,23 @@ export default function CustomizeTemplate() {
                                     </span>
                                   )}
                                   <div className={inBlock}>
-                                    <CheckToggle name={`Record check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
-                                    {w.checkIn ? <DigitSelect label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} /> : <span />}
-                                    {w.checkIn ? <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} /> : <span />}
+                                    <Switch label={`Record check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
+                                    {w.checkIn ? (
+                                      <>
+                                        <DigitSelect label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} />
+                                        <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
+                                      </>
+                                    ) : (
+                                      <NotRecorded what="Check-in" />
+                                    )}
                                   </div>
                                   <div className={outBlock}>
-                                    <CheckToggle name={`Record check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
-                                    {w.checkOut ? <DigitSelect label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} /> : <span />}
+                                    <Switch label={`Record check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
+                                    {w.checkOut ? (
+                                      <DigitSelect label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} />
+                                    ) : (
+                                      <NotRecorded what="Check-out" />
+                                    )}
                                   </div>
                                   <span />
                                 </div>
