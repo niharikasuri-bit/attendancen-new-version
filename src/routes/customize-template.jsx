@@ -189,7 +189,9 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
 
 /** DIGIT dropdown for one choice from a list of plain strings. */
 function DigitSelect({ label, options, value, onChange, width }) {
-  const items = options.map((o) => ({ code: o, name: o }));
+  // Options are plain strings, or { name, description } to show a second line in the list.
+  const items = options.map((o) => (typeof o === "string" ? { code: o, name: o } : { code: o.name, ...o }));
+  const described = items.some((o) => o.description);
   return (
     <div style={{ width }} aria-label={label} role="group">
       <DigitDropdown
@@ -200,6 +202,7 @@ function DigitSelect({ label, options, value, onChange, width }) {
         placeholder="Select"
         t={(x) => x}
         isSearchable={false}
+        variant={described ? "nestedtextdropdown" : undefined}
         name={label}
         id={label.replace(/\W+/g, "-")}
       />
@@ -631,10 +634,7 @@ export default function CustomizeTemplate() {
                       <EventTable columns={["Event", req("Times a day")]} template="260px minmax(0,1fr)">
                         <EventRow template="260px minmax(0,1fr)">
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
-                          <div className="flex items-center gap-4">
-                              <DigitSelect label={"Times a day for all events"} options={FREQUENCIES.map((f) => f.label)} value={shared.frequency} onChange={(frequency) => setShared((x) => ({ ...x, frequency }))} width={200} />
-                              <span className="text-xs text-[#505A5F]">{FREQUENCIES.find((f) => f.label === shared.frequency)?.chip}</span>
-                            </div>
+                          <DigitSelect label={"Times a day for all events"} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={shared.frequency} onChange={(frequency) => setShared((x) => ({ ...x, frequency }))} width={320} />
                         </EventRow>
                       </EventTable>
                     </div>
@@ -647,10 +647,7 @@ export default function CustomizeTemplate() {
                         return (
                           <EventRow key={e.name} template="260px minmax(0,1fr)">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <div className="flex items-center gap-4">
-                              <DigitSelect label={`Times a day for ${e.name}`} options={FREQUENCIES.map((f) => f.label)} value={s.frequency} onChange={(frequency) => update(e.name, { frequency })} width={200} />
-                              <span className="text-xs text-[#505A5F]">{FREQUENCIES.find((f) => f.label === s.frequency)?.chip}</span>
-                            </div>
+                            <DigitSelect label={`Times a day for ${e.name}`} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={s.frequency} onChange={(frequency) => update(e.name, { frequency })} width={320} />
                           </EventRow>
                         );
                       })}
@@ -672,21 +669,23 @@ export default function CustomizeTemplate() {
                       const twice = targets.some((e) => countOf(e) > 1);
                       const lead = twice ? "150px 90px" : "150px";
                       const cols = `${lead} auto auto minmax(0,1fr)`;
-                      const inBlock = "grid grid-cols-[96px_120px_120px] items-center gap-3 py-2.5";
-                      const outBlock = "grid grid-cols-[104px_270px] items-center gap-3 border-l border-border py-2.5 pl-6";
+                      const inBlock = "grid grid-cols-[56px_120px_120px] items-center gap-x-3 gap-y-1 py-2.5";
+                      const outBlock = "grid grid-cols-[56px_270px] items-center gap-x-3 gap-y-1 border-l border-border py-2.5 pl-6";
                       return (
                         <div className="mt-5 rounded-md border border-border">
                           <div className="grid items-stretch gap-x-6 rounded-t-md bg-muted px-4 text-xs font-bold text-foreground" style={{ gridTemplateColumns: cols }}>
                             <span className="self-center">Event</span>
                             {twice && <span className="self-center">Session</span>}
-                            <div className={inBlock}>
-                              <span />
-                              {req("Check-in opens")}
-                              {req("Check-in closes")}
+                            <div className={`${inBlock} content-center`}>
+                              <span className="col-span-3 text-sm text-foreground">Check-in</span>
+                              <span className="font-normal text-[#505A5F]">Record</span>
+                              {req("Opens")}
+                              {req("Closes")}
                             </div>
-                            <div className={outBlock}>
-                              <span />
-                              {req("Who records check-out")}
+                            <div className={`${outBlock} content-center`}>
+                              <span className="col-span-2 text-sm text-foreground">Check-out</span>
+                              <span className="font-normal text-[#505A5F]">Record</span>
+                              {req("Who records it")}
                             </div>
                             <span />
                           </div>
@@ -714,12 +713,12 @@ export default function CustomizeTemplate() {
                                     </span>
                                   )}
                                   <div className={inBlock}>
-                                    <CheckToggle label="Check-in" name={`Check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
+                                    <CheckToggle name={`Record check-in ${at}`} checked={w.checkIn} onChange={(checkIn) => setWindow(i, { checkIn })} />
                                     {w.checkIn ? <DigitSelect label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} /> : <span />}
                                     {w.checkIn ? <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} /> : <span />}
                                   </div>
                                   <div className={outBlock}>
-                                    <CheckToggle label="Check-out" name={`Check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
+                                    <CheckToggle name={`Record check-out ${at}`} checked={w.checkOut} onChange={(checkOut) => setWindow(i, { checkOut })} />
                                     {w.checkOut ? <DigitSelect label={`Check-out recorded by ${at}`} options={RECORDERS} value={w.recorder} onChange={(recorder) => setWindow(i, { recorder })} /> : <span />}
                                   </div>
                                   <span />
