@@ -46,21 +46,21 @@ const MICROPLAN_ROLES = [
 
 /** One screen per step; every screen covers all events at once. */
 const STEPS = [
-  { id: "events", label: "Events" },
+  { id: "events", label: "Events & Dates" },
   { id: "where", label: "Boundary Level" },
-  { id: "who", label: "Attendees" },
-  { id: "marking", label: "Marking" },
-  { id: "sessions", label: "Times a Day" },
-  { id: "record", label: "Marking Window" },
+  { id: "who", label: "Roles" },
+  { id: "marking", label: "Face & Signature" },
+  { id: "sessions", label: "Sessions a Day" },
+  { id: "record", label: "Check-in & Check-out" },
 ];
 
 // Working hours, every 30 minutes from 05:00 to 22:00.
 const TIMES = Array.from({ length: 35 }, (_, i) => `${String(5 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 // Who records check-out: the name shows in the field, the description under it in the list (like Times a Day).
 const RECORDERS = [
-  { name: "Worker", description: "The worker checks out in the app when they finish" },
-  { name: "Supervisor", description: "The supervisor enters the check-out time for each worker" },
-  { name: "No one", description: "The check-in closing time is used as the check-out time" },
+  { name: "Worker", description: "Checks out in the app" },
+  { name: "Supervisor", description: "Enters each worker's check-out" },
+  { name: "No one", description: "Check-in closing time is used" },
 ];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
@@ -83,7 +83,7 @@ const SAME_LABEL = {
   where: "Use the same boundary levels for all events",
   who: "Use the same roles for all events",
   sessions: "Use the same number of times for all events",
-  record: "Use the same marking window for all events",
+  record: "Use the same check-in and check-out times for all events",
 };
 
 /**
@@ -220,6 +220,24 @@ if (typeof window !== "undefined" && !window.__digitSelectedObserver) {
   document.addEventListener("focusin", track, true);
   window.__digitSelectedObserver = new MutationObserver(() => {
     const menu = document.getElementById("jk-dropdown-unique");
+    const main = document.querySelector("main");
+    // The open list floats over the page: stretch the page under it and scroll it clear of the footer bar.
+    if (!menu && main?.dataset.digitStretched) {
+      main.style.minHeight = "";
+      delete main.dataset.digitStretched;
+    }
+    if (menu && main && !menu.dataset.fitted) {
+      menu.dataset.fitted = "1";
+      // The library places the list after it appears, so measure again until it has settled.
+      const fit = () => {
+        if (!menu.isConnected) return;
+        main.dataset.digitStretched = "1";
+        main.style.minHeight = `${menu.getBoundingClientRect().bottom + 128 - main.getBoundingClientRect().top}px`;
+        menu.style.scrollMarginBottom = "128px";
+        menu.scrollIntoView({ block: "nearest" });
+      };
+      [0, 60, 200].forEach((ms) => setTimeout(fit, ms));
+    }
     const id = digitOpenId;
     if (!menu || !digitValues.has(id)) return;
     const value = digitValues.get(id);
@@ -582,8 +600,8 @@ export default function CustomizeTemplate() {
             <div className="rounded-lg border border-border bg-card px-8 py-6">
               {step === "events" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Which events should the attendance template include?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Select the events and enter the dates each one runs.</p>
+                  <h2 className="text-2xl font-bold text-heading">Which events need attendance?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Pick each event that needs an attendance register and set its start and end dates.</p>
                   <EventTable columns={["Event", req("Start date"), req("End date")]} template="260px 170px 170px">
                     {events.map((e, i) => {
                       const set = (patch) => setEvents((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -637,8 +655,8 @@ export default function CustomizeTemplate() {
 
               {step === "who" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Whose attendance is taken in each event?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Select the roles whose attendance is taken in each event.</p>
+                  <h2 className="text-2xl font-bold text-heading">Whose attendance is taken?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Pick the roles whose attendance is recorded at each event.</p>
                   {sameWhere && !single && <SameCheckbox label={SAME_LABEL.who} checked={rolesMode === "same"} onChange={(on) => setRolesMode(on ? "same" : "different")} />}
                   <div>
                     <EventTable columns={["Event", req("Roles")]} template="260px 360px">
@@ -664,8 +682,8 @@ export default function CustomizeTemplate() {
 
               {step === "marking" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">How will attendance be marked for the events?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose face check, signature, or both for each event.</p>
+                  <h2 className="text-2xl font-bold text-heading">How do workers confirm they are present?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Turn on face check, signature, or both for each event.</p>
                   <EventTable columns={["Event", "Face check", "Signature"]} template="260px 170px 170px">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
@@ -716,8 +734,8 @@ export default function CustomizeTemplate() {
 
               {step === "record" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">For each session, set when check-in opens and closes, and who records check-out. Turning off check-in means the session is not recorded.</p>
+                  <h2 className="text-2xl font-bold text-heading">When can workers check in and check out?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">For each session, set when check-in opens and closes, and who records check-out. If check-in is off, that session is not recorded.</p>
                   {!single && sameFreq && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
