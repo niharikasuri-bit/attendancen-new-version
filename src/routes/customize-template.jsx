@@ -5,7 +5,6 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
-import { PurposeBox, WithSummary } from "@/components/choice-guide";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { BeforeYouBegin, REGISTER_STEPS } from "@/components/before-you-begin";
 import { hasGeneratedRegisters } from "./attendance-home";
@@ -93,37 +92,7 @@ export default function CustomizeTemplate() {
             </div>
           </div>
 
-          <WithSummary
-              summary={
-                step === 0 ? (
-                  <PurposeBox
-                    title="About this step"
-                    decided={levels.length > 0}
-                    why="The register is divided by the boundary levels you add. This is needed to identify the specific levels at which attendance is marked."
-                    how="Each selected boundary level becomes its own column, filled with the boundaries selected for the campaign."
-                    outcome={
-                      levels.length
-                        ? `${total} ${total === 1 ? "register" : "registers"} will be created: ${listText(
-                            BOUNDARY_LEVELS.filter((l) => levels.includes(l.label)).map((l) => `${countOf(l)} for ${l.label}`),
-                          )}.`
-                        : null
-                    }
-                  />
-                ) : (
-                  <PurposeBox
-                    title="About this step"
-                    decided={!!frequency}
-                    why="This is needed to decide how many times a day attendance is marked for each worker."
-                    how="Each selected time adds its own attendance entry per day, so twice a day means two entries for every worker."
-                    outcome={
-                      frequency
-                        ? `Workers will be marked ${frequency === "Twice a day" ? "twice" : "once"} a day in all ${total} ${total === 1 ? "register" : "registers"}.`
-                        : null
-                    }
-                  />
-                )
-              }
-            >
+          <div className="mt-5">
             <div className="rounded-lg border border-border bg-card px-8 py-6">
             {step === 0 && (
               <>
@@ -211,7 +180,7 @@ export default function CustomizeTemplate() {
               </>
             )}
             </div>
-          </WithSummary>
+          </div>
         </div>
       </main>
 

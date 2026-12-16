@@ -5,7 +5,6 @@ import { ChevronLeft, Info, Search, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, RadioCard, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
-import { PurposeBox, WithSummary } from "@/components/choice-guide";
 import { BeforeYouBegin, MAPPING_STEPS } from "@/components/before-you-begin";
 
 // Steps: 0 registers, 1 enrollment date.
@@ -240,35 +239,7 @@ export default function MapTemplate() {
             </div>
           </div>
 
-          <WithSummary
-              summary={
-                step === 0 ? (
-                  <PurposeBox
-                    title="About this step"
-                    decided={selected.length > 0}
-                    why="Mapping links each user to a register, so they belong to the boundaries that register covers."
-                    how="Once mapped to a register, Frontline Workers (the people whose attendance is marked), Attendance Markers (the people who mark it) and Attendance Approvers (the people who check and approve it) belong to that register’s boundaries."
-                    outcome={
-                      selected.length
-                        ? `${plural(selected.length, "register")} selected. You'll map users to ${selected.length === 1 ? "this register" : "these registers"} in your template.`
-                        : null
-                    }
-                  />
-                ) : (
-                  <PurposeBox
-                    title="About this step"
-                    decided
-                    why="Users can only be marked present or absent from a certain date onward, so an enrollment date needs to be set for each user."
-                    how="The enrollment date decides when each user starts being marked present or absent. A different date means setting it separately for every user on each tab."
-                    outcome={
-                      enrollment === "Same date for all users"
-                        ? `Users in ${selected.length === 1 ? "this register" : `these ${selected.length} registers`} can be marked from ${prettyDate(enrollmentDate)}.`
-                        : "You'll enter a start date for each user in your template."
-                    }
-                  />
-                )
-              }
-            >
+          <div className="mt-5">
             <div className="rounded-lg border border-border bg-card px-8 py-6">
             {step === 0 && (
               <>
@@ -323,7 +294,7 @@ export default function MapTemplate() {
               </>
             )}
             </div>
-          </WithSummary>
+          </div>
         </div>
       </main>
 
