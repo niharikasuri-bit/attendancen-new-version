@@ -60,7 +60,7 @@ const TIMES = Array.from({ length: 35 }, (_, i) => `${String(5 + Math.floor(i / 
 const RECORDERS = [
   { name: "Worker", description: "The worker checks out in the app when they finish" },
   { name: "Supervisor", description: "The supervisor enters the check-out time for each worker" },
-  { name: "Same as check-in closes", description: "No one checks out; the check-in closing time is used as check-out" },
+  { name: "No one", description: "The check-in closing time is used as the check-out time" },
 ];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
