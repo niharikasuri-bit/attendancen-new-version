@@ -10,8 +10,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" />
-    <script type="module" crossorigin src="/attendancen-new-version/assets/index-BJN3rvbE.js"></script>
-    <link rel="stylesheet" crossorigin href="/attendancen-new-version/assets/index-D10t6Mjv.css">
+    <!-- DIGIT UI component styles, in a layer above Tailwind's reset and below Tailwind utilities. -->
+    <style>@layer theme,base,digit,components,utilities;</style>
+    <!-- The DIGIT components read optional settings from window.globalConfigs; none are needed here. -->
+    <script>window.globalConfigs = { getConfig: function () { return undefined; } };</script>
+    <link rel="stylesheet" href="/attendancen-new-version/digit-layer.css" />
+    <script type="module" crossorigin src="/attendancen-new-version/assets/index-CWw4RIKF.js"></script>
+    <link rel="stylesheet" crossorigin href="/attendancen-new-version/assets/index-BJsR5Kg1.css">
   </head>
   <body>
     <div id="root"></div>
