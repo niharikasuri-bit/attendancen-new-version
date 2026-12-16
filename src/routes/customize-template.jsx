@@ -53,11 +53,15 @@ const STEPS = [
   { id: "record", label: "Marking Window" },
 ];
 
-const WINDOW_COLUMNS = "260px 100px 170px 170px";
-const emptyWindows = () => [{ start: "", end: "" }, { start: "", end: "" }];
+const WINDOW_COLUMNS = "200px 70px 120px 120px 120px 160px";
+const RECORDERS = ["Worker", "Supervisor"];
+const emptyWindow = () => ({ opens: "", closes: "", finish: "", recorder: "" });
+const emptyWindows = () => [emptyWindow(), emptyWindow()];
 const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: null, windows: emptyWindows() });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
-const windowDone = (w) => !!w?.start && !!w?.end && w.end > w.start;
+const closesEarly = (w) => !!w.opens && !!w.closes && w.closes <= w.opens;
+const finishEarly = (w) => !!w.opens && !!w.finish && w.finish <= w.opens;
+const windowDone = (w) => !!w?.opens && !!w.closes && !!w.finish && !!w.recorder && !closesEarly(w) && !finishEarly(w);
 const windowsDone = (windows, count) => windows.slice(0, count).every(windowDone);
 
 const levelOrder = (labels) => BOUNDARY_LEVELS.map((l) => l.label).filter((l) => labels.includes(l));
@@ -219,10 +223,19 @@ function ChoiceRow({ options, value, onChange, label }) {
   );
 }
 /** A table with one row per event, as on the Events question. */
-function EventTable({ columns, template, children }) {
+function EventTable({ columns, groups, template, children }) {
   return (
     <div className="mt-5 rounded-md border border-border">
-      <div className="grid gap-4 rounded-t-md bg-muted px-4 py-2.5 text-xs font-bold text-foreground" style={{ gridTemplateColumns: template }}>
+      {groups && (
+        <div className="grid gap-x-4 rounded-t-md bg-muted px-4 pt-2.5 text-xs font-bold text-foreground" style={{ gridTemplateColumns: template }}>
+          {groups.map((g, i) => (
+            <span key={i} style={{ gridColumn: `span ${g.span ?? 1}` }} className={g.label ? "border-b border-[#B1B4B6] pb-1" : ""}>
+              {g.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className={`grid gap-4 bg-muted px-4 py-2.5 text-xs font-bold text-foreground ${groups ? "" : "rounded-t-md"}`} style={{ gridTemplateColumns: template }}>
         {columns.map((c, i) => (
           <span key={i}>{c}</span>
         ))}
@@ -342,7 +355,7 @@ export default function CustomizeTemplate() {
       const s = setupOf(e.name);
       const roleLevels = [...new Set(MICROPLAN_ROLES.filter((r) => s.roles.includes(r.name)).map((r) => r.level))];
       const count = sessionCount(s.frequency);
-      const sessions = Array.from({ length: count }, (_, i) => ({ name: `Session ${i + 1}`, start: s.windows[i].start, end: s.windows[i].end }));
+      const sessions = Array.from({ length: count }, (_, i) => ({ name: `Session ${i + 1}`, ...s.windows[i] }));
       return {
         name: e.name,
         from: e.from,
@@ -544,10 +557,14 @@ export default function CustomizeTemplate() {
               {step === "record" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">When can attendance be marked?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Enter the start and end time in which attendance can be marked for each session.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Enter when check-in opens and closes, the finishing time, and who records check-out for each session.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
-                    <EventTable columns={["Event", "Session", "Start time", "End time"]} template={WINDOW_COLUMNS}>
+                    <EventTable
+                      groups={[{ label: "" }, { label: "" }, { label: "Check-in", span: 2 }, { label: "Check-out", span: 2 }]}
+                      columns={["Event", "Session", "Opens", "Closes", "Finishing time", "Who records it"]}
+                      template={WINDOW_COLUMNS}
+                    >
                       {(sameRecord ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
                         const x = e.shared ? sharedTimes : setupOf(e.name);
                         const count = e.shared ? sharedCount : sessionCount(x.frequency);
@@ -559,23 +576,41 @@ export default function CustomizeTemplate() {
                         return (
                           <EventRow key={e.name} template={WINDOW_COLUMNS}>
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <div className="col-span-3 grid gap-2">
-                              {x.windows.slice(0, count).map((w, i) => (
-                                <div key={i} className="grid items-center gap-4" style={{ gridTemplateColumns: "100px 170px 170px" }}>
-                                  <span className="text-sm text-foreground">Session {i + 1}</span>
-                                  <input type="time" aria-label={`Session ${i + 1} start time ${suffix}`} value={w.start} onChange={(ev) => setWindow(i, { start: ev.target.value })} className={dateClass} />
-                                  <input type="time" aria-label={`Session ${i + 1} end time ${suffix}`} value={w.end} onChange={(ev) => setWindow(i, { end: ev.target.value })} className={dateClass} />
-                                </div>
-                              ))}
+                            <div className="col-span-5 grid gap-2">
+                              {x.windows.slice(0, count).map((w, i) => {
+                                const name = `Session ${i + 1}`;
+                                return (
+                                  <div key={i} className="grid items-center gap-4" style={{ gridTemplateColumns: WINDOW_COLUMNS.split(" ").slice(1).join(" ") }}>
+                                    <span className="text-sm text-foreground">{name}</span>
+                                    <input type="time" aria-label={`${name} check-in opens ${suffix}`} value={w.opens} onChange={(ev) => setWindow(i, { opens: ev.target.value })} className={dateClass} />
+                                    <input type="time" aria-label={`${name} check-in closes ${suffix}`} value={w.closes} onChange={(ev) => setWindow(i, { closes: ev.target.value })} className={dateClass} />
+                                    <input type="time" aria-label={`${name} finishing time ${suffix}`} value={w.finish} onChange={(ev) => setWindow(i, { finish: ev.target.value })} className={dateClass} />
+                                    <select aria-label={`${name} who records check-out ${suffix}`} value={w.recorder} onChange={(ev) => setWindow(i, { recorder: ev.target.value })} className={dateClass}>
+                                      <option value="" disabled>
+                                        Select...
+                                      </option>
+                                      {RECORDERS.map((r) => (
+                                        <option key={r}>{r}</option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </EventRow>
                         );
                       })}
                     </EventTable>
                   </div>
-                  {(sameRecord ? sharedTimes.windows : picked.flatMap((e) => setupOf(e.name).windows)).some((w) => w.start && w.end && w.end <= w.start) && (
-                    <p className="mt-3 text-sm text-destructive">End time must be after start time.</p>
-                  )}
+                  {(() => {
+                    const all = sameRecord ? sharedTimes.windows : picked.flatMap((e) => setupOf(e.name).windows);
+                    return (
+                      <>
+                        {all.some(closesEarly) && <p className="mt-3 text-sm text-destructive">Check-in must close after it opens.</p>}
+                        {all.some(finishEarly) && <p className="mt-3 text-sm text-destructive">Finishing time must be after check-in opens.</p>}
+                      </>
+                    );
+                  })()}
                 </>
               )}
             </div>
