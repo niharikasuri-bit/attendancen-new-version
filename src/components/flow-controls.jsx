@@ -32,12 +32,12 @@ export function RadioDot({ selected, className = "" }) {
 }
 
 /** Selectable card with a radio dot, title and description. */
-export function RadioCard({ label, text, selected, onSelect, dotClassName, idleBg = "bg-info-bg" }) {
+export function RadioCard({ label, text, selected, onSelect, dotClassName, idleBg = "bg-info-bg", align = "start" }) {
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-colors ${
+      className={`flex w-full ${align === "center" ? "items-center" : "items-start"} gap-3 rounded-lg border p-4 text-left transition-colors ${
         selected ? "border-primary bg-selected-bg" : `border-border ${idleBg} hover:border-muted-foreground/30`
       }`}
     >

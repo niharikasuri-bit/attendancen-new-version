@@ -410,7 +410,7 @@ export default function CustomizeTemplate() {
                   {!single && (
                     <div className="mt-4 space-y-3">
                       {WHERE_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={whereMode === o.value} onSelect={() => setWhereMode(o.value)} />
+                        <RadioCard key={o.value} label={o.label} text={o.text} selected={whereMode === o.value} onSelect={() => setWhereMode(o.value)} align="center" />
                       ))}
                     </div>
                   )}
@@ -422,6 +422,7 @@ export default function CustomizeTemplate() {
                     </div>
                   )}
                   {!sameWhere && (
+                    <div className="mt-6 border-t border-border">
                     <EventTable columns={["Event", "Boundary level"]} template="220px minmax(0,1fr)">
                       {picked.map((e) => (
                         <EventRow key={e.name} template="220px minmax(0,1fr)">
@@ -436,6 +437,7 @@ export default function CustomizeTemplate() {
                         </EventRow>
                       ))}
                     </EventTable>
+                    </div>
                   )}
                 </>
               )}
@@ -490,7 +492,7 @@ export default function CustomizeTemplate() {
                   {!single && (
                     <div className="mt-4 space-y-3">
                       {FREQ_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={freqMode === o.value} onSelect={() => setFreqMode(o.value)} />
+                        <RadioCard key={o.value} label={o.label} text={o.text} selected={freqMode === o.value} onSelect={() => setFreqMode(o.value)} align="center" />
                       ))}
                     </div>
                   )}
@@ -502,7 +504,7 @@ export default function CustomizeTemplate() {
                             key={f.label}
                             type="button"
                             onClick={() => setShared((x) => ({ ...x, frequency: f.label }))}
-                            className={`flex w-full items-start gap-3 rounded-md border p-4 text-left transition-colors ${
+                            className={`flex w-full items-center gap-3 rounded-md border p-4 text-left transition-colors ${
                               shared.frequency === f.label ? "border-primary bg-selected-bg" : "border-border bg-info-bg hover:border-muted-foreground/30"
                             }`}
                           >
@@ -517,6 +519,7 @@ export default function CustomizeTemplate() {
                     </div>
                   )}
                   {!sameFreq && (
+                    <div className="mt-6 border-t border-border">
                     <EventTable columns={["Event", "Times a day"]} template="220px minmax(0,1fr)">
                       {picked.map((e) => {
                         const s = setupOf(e.name);
@@ -533,6 +536,7 @@ export default function CustomizeTemplate() {
                         );
                       })}
                     </EventTable>
+                    </div>
                   )}
                 </>
               )}
@@ -544,7 +548,7 @@ export default function CustomizeTemplate() {
                   {!single && (
                     <div className="mt-4 space-y-3">
                       {RECORD_SCOPE.map((o) => (
-                        <RadioCard key={o.value} label={o.label} text={o.text} selected={recordMode === o.value} onSelect={() => setRecordMode(o.value)} />
+                        <RadioCard key={o.value} label={o.label} text={o.text} selected={recordMode === o.value} onSelect={() => setRecordMode(o.value)} align="center" />
                       ))}
                     </div>
                   )}
@@ -555,6 +559,7 @@ export default function CustomizeTemplate() {
                       </Field>
                     </div>
                   ) : (
+                    <div className="mt-6 border-t border-border">
                     <EventTable columns={["Event", "Record check-in and check-out times"]} template="220px minmax(0,1fr)">
                       {picked.map((e) => (
                         <EventRow key={e.name} template="220px minmax(0,1fr)">
@@ -563,6 +568,7 @@ export default function CustomizeTemplate() {
                         </EventRow>
                       ))}
                     </EventTable>
+                    </div>
                   )}
                 </>
               )}
