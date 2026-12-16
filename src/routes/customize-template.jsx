@@ -263,8 +263,14 @@ function MultiSelect({ label, placeholder, options, selected, onChange, selectAl
   const toggleOpen = () => setOpen((o) => !o);
   useEffect(() => {
     if (!open) return;
-    // Opens downward; scroll so the whole list sits above the footer bar.
-    listRef.current?.scrollIntoView({ block: "nearest" });
+    // Opens downward. The list floats over the page, so stretch the page under it (rail and background
+    // keep running to the bottom), then scroll so the whole list sits above the footer bar.
+    const main = ref.current?.closest("main");
+    const list = listRef.current;
+    if (main && list) {
+      main.style.minHeight = `${list.getBoundingClientRect().bottom + 112 + 16 - main.getBoundingClientRect().top}px`;
+    }
+    list?.scrollIntoView({ block: "nearest" });
     const onPointer = (e) => !ref.current?.contains(e.target) && setOpen(false);
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", onPointer);
@@ -272,6 +278,7 @@ function MultiSelect({ label, placeholder, options, selected, onChange, selectAl
     return () => {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
+      if (main) main.style.minHeight = "";
     };
   }, [open]);
   const all = selected.length === options.length && options.length > 0;
@@ -291,7 +298,7 @@ function MultiSelect({ label, placeholder, options, selected, onChange, selectAl
         {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
       </button>
       {open && (
-        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[240px] pb-28">
+        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[240px] scroll-mb-28">
           <div className="pointer-events-auto max-h-72 overflow-auto rounded-md border border-border bg-card shadow-lg">
           {selectAll && options.length > 1 && (
             <button
