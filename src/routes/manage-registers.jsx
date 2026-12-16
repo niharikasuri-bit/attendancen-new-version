@@ -20,7 +20,7 @@ import { downloadRegisters } from "@/lib/templates";
 import { Loader, useOverlayLoader, usePageLoading } from "@/components/loader";
 
 const PAGE_SIZES = [10, 20, 50];
-const NO_FILTERS = { query: "", level: "", frequency: "", officer: "", status: "" };
+const NO_FILTERS = { query: "", event: "", level: "", frequency: "", officer: "", status: "" };
 
 // "All Users Mapped": has users and nobody waiting. "Pending Mapping": at least one user waiting to be mapped.
 const STATUS_OPTIONS = [
@@ -30,6 +30,19 @@ const STATUS_OPTIONS = [
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 const frequencyLabel = (f) => (f === "Once" || f === "Twice" ? `${f} a day` : f);
+// What the customized template set for a register's event. Registers from older files have none.
+const verificationLabel = (t) => (!t ? null : [t.face && "Face check", t.sign && "Signature"].filter(Boolean).join(", ") || "None");
+const sessionLines = (t) =>
+  !t
+    ? []
+    : t.sessions.map((x, i) => {
+        const name = t.sessions.length > 1 ? `${i + 1}. ` : "";
+        if (!x.checkIn) return { text: `${name}Not recorded`, off: true };
+        const out = x.checkOut ? x.recorder || "Not set" : "No check-out";
+        return { text: `${name}${x.opens || "?"}–${x.closes || "?"} · ${out}` };
+      });
+const dash = <span className="text-muted-foreground">Not set</span>;
+
 /** Boundary levels used by any register, in first-seen order. */
 const boundaryLevels = (registers) => [...new Set(registers.flatMap((r) => r.boundary.split(",").map((b) => b.trim()).filter(Boolean)))];
 
@@ -104,11 +117,12 @@ export default function ManageRegisters() {
 
   const waitingCount = useCallback((r) => unmappedUsers(r, store.users, store.skippedUsers).length, [store.users, store.skippedUsers]);
   const visible = useMemo(() => {
-    const { query, level, frequency, officer, status } = applied;
+    const { query, event, level, frequency, officer, status } = applied;
     const q = query.toLowerCase();
     return registers.filter(
       (r) =>
         (!q || r.name.toLowerCase().includes(q)) &&
+        (!event || r.event === event) &&
         (!level || hasBoundaryLevel(r, level)) &&
         (!frequency || r.frequency === frequency) &&
         (!officer || r.officer === officer) &&
@@ -203,6 +217,9 @@ export default function ManageRegisters() {
               />
             </div>
           </div>
+          {registers.some((r) => r.event) && (
+            <SelectFilter label="Event" value={draft.event} onChange={setField("event")} options={[...new Set(registers.map((r) => r.event).filter(Boolean))]} allLabel="All events" />
+          )}
           <SelectFilter label="Boundary level" value={draft.level} onChange={setField("level")} options={boundaryLevels(registers)} allLabel="All levels" />
           <SelectFilter
             label="Attendance frequency"
@@ -296,7 +313,7 @@ export default function ManageRegisters() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px] border-collapse text-left">
+            <table className="w-full min-w-[1240px] border-collapse text-left">
               <thead>
                 <tr className="border-y border-border bg-muted text-xs font-bold text-heading">
                   <th className="w-12 px-4 py-3">
@@ -312,11 +329,14 @@ export default function ManageRegisters() {
                     </button>
                   </th>
                   <th className="min-w-[200px] px-4 py-3">Register ID</th>
+                  <th className="px-4 py-3">Event</th>
                   <th className="w-[180px] px-4 py-3">Boundary level</th>
                   <th className="px-4 py-3 text-right">Total users</th>
                   <th className="px-4 py-3 text-right">Active users</th>
                   <th className="px-4 py-3">Unmapped users</th>
                   <th className="px-4 py-3">Attendance frequency</th>
+                  <th className="px-4 py-3">Verification</th>
+                  <th className="px-4 py-3">Check-in · check-out by</th>
                   <th className="px-4 py-3">Attendance officer</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
@@ -324,14 +344,14 @@ export default function ManageRegisters() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={9}>
+                    <td colSpan={12}>
                       <Loader text="Loading registers…" />
                     </td>
                   </tr>
                 )}
                 {!loading && pageRows.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-10 text-center">
+                    <td colSpan={12} className="px-4 py-10 text-center">
                       <p className="text-sm font-medium text-foreground">No registers match your filters.</p>
                       <button onClick={clearFilters} className="mt-2 text-sm font-medium text-primary hover:underline">
                         Clear filters
@@ -353,6 +373,7 @@ export default function ManageRegisters() {
                           {r.name}
                         </Link>
                       </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{r.event || dash}</td>
                       <td className="max-w-[180px] whitespace-normal break-words px-4 py-3 text-sm text-foreground">{r.boundary}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{r.users}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{r.active}</td>
@@ -372,6 +393,16 @@ export default function ManageRegisters() {
                         })()}
                       </td>
                       <td className="px-4 py-3 text-sm text-foreground">{frequencyLabel(r.frequency)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{verificationLabel(r.template) ?? dash}</td>
+                      <td className="px-4 py-3 text-sm text-foreground">
+                        {r.template
+                          ? sessionLines(r.template).map((l, i) => (
+                              <span key={i} className={`block whitespace-nowrap ${l.off ? "text-muted-foreground" : ""}`}>
+                                {l.text}
+                              </span>
+                            ))
+                          : dash}
+                      </td>
                       <td className="px-4 py-3 text-sm text-foreground">{r.officer || <span className="text-muted-foreground">Not assigned</span>}</td>
                       <td className="px-4 py-3">
                         {/* A register is active while it has active users to mark attendance for. */}

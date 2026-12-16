@@ -445,6 +445,9 @@ export const downloadRegisterTemplate = () => downloadWorkbook(buildRegisterTemp
 
 async function parseRegisterTemplate(file) {
   const rows = (await readTemplate(file, [REGISTER_ID, BOUNDARY_CODE])).flat();
+  // Each event tab carries the customized template answers for that event, so the register keeps them.
+  const events = getState().templateEvents ?? [];
+  const eventOf = (sheet) => events.find((e) => e.name.slice(0, 31) === sheet);
   const registers = [];
   for (const row of rows) {
     // Older files have one column per level (Country → Village) instead of Boundary Level + Name.
@@ -462,6 +465,20 @@ async function parseRegisterTemplate(file) {
       boundaryCode: row.get(BOUNDARY_CODE),
       frequency: sessions === 1 ? "Once" : sessions === 2 ? "Twice" : `${sessions} sessions`,
       officer: "",
+      ...(() => {
+        const e = eventOf(row.sheet);
+        if (!e) return {};
+        const { face, sign, roles = [], sessions: list = [] } = e.setup;
+        return {
+          event: e.name,
+          template: {
+            face: face !== false,
+            sign: sign !== false,
+            roles,
+            sessions: list.map(({ checkIn = true, opens = "", closes = "", checkOut = true, recorder = "" }) => ({ checkIn, opens, closes, checkOut, recorder })),
+          },
+        };
+      })(),
     });
   }
   if (!registers.length) throw new Error("Every row needs a boundary or a Register ID.");
