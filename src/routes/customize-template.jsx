@@ -231,9 +231,9 @@ function EventRow({ template, children }) {
 /** A "same for all events" checkbox: ticked = one row for all events, unticked = a row per event. */
 function SameCheckbox({ label, checked, onChange }) {
   return (
-    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="mt-4 flex items-center gap-3 text-left">
-      <Checkbox checked={checked} size="size-4.5" />
-      <span className="text-sm font-semibold text-foreground">{label}</span>
+    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="mt-5 flex items-center gap-3 text-left">
+      <Checkbox checked={checked} size="size-5" />
+      <span className="text-base font-semibold text-foreground">{label}</span>
     </button>
   );
 }
