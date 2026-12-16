@@ -46,20 +46,20 @@ const MICROPLAN_ROLES = [
 
 /** One screen per step; every screen covers all events at once. */
 const STEPS = [
-  { id: "events", label: "Events & Dates" },
+  { id: "events", label: "Events" },
   { id: "where", label: "Boundary Level" },
   { id: "who", label: "Roles" },
-  { id: "marking", label: "Face & Signature" },
-  { id: "sessions", label: "Sessions a Day" },
-  { id: "record", label: "Check-in & Check-out" },
+  { id: "marking", label: "Verification" },
+  { id: "sessions", label: "Frequency" },
+  { id: "record", label: "Timings" },
 ];
 
 // Working hours, every 30 minutes from 05:00 to 22:00.
 const TIMES = Array.from({ length: 35 }, (_, i) => `${String(5 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 // Who records check-out: the name shows in the field, the description under it in the list (like Times a Day).
 const RECORDERS = [
-  { name: "Worker", description: "Checks out in the app" },
-  { name: "Supervisor", description: "Enters each worker's check-out" },
+  { name: "Attendee", description: "Checks out in the app" },
+  { name: "Supervisor", description: "Enters check-out for each person" },
   { name: "No one", description: "Check-in closing time is used" },
 ];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
@@ -682,8 +682,8 @@ export default function CustomizeTemplate() {
 
               {step === "marking" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">How do workers confirm they are present?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Turn on face check, signature, or both for each event.</p>
+                  <h2 className="text-2xl font-bold text-heading">How is attendance confirmed?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose whether the template asks for a face check, a signature, or both in each event.</p>
                   <EventTable columns={["Event", "Face check", "Signature"]} template="260px 170px 170px">
                     {picked.map((e) => {
                       const s = setupOf(e.name);
@@ -734,8 +734,8 @@ export default function CustomizeTemplate() {
 
               {step === "record" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">When can workers check in and check out?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">For each session, set when check-in opens and closes, and who records check-out. If check-in is off, that session is not recorded.</p>
+                  <h2 className="text-2xl font-bold text-heading">When do check-in and check-out happen?</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Set the check-in time and who records check-out for each session.</p>
                   {!single && sameFreq && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
