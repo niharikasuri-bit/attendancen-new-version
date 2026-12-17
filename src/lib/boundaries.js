@@ -26,7 +26,6 @@ export const SETTLEMENTS = WARDS.flatMap((w, i) => {
 });
 
 const BY_LEVEL = { State: STATES, LGA: LGAS, Ward: WARDS, Settlement: SETTLEMENTS };
-const PARENT = { LGA: "State", Ward: "LGA", Settlement: "Ward" };
 export const AREA_LEVELS = ["State", "LGA", "Ward", "Settlement"];
 export const emptyAreas = () => ({ State: [], LGA: [], Ward: [], Settlement: [] });
 
@@ -36,29 +35,20 @@ export const levelTotal = (level) => BY_LEVEL[level].length;
 export const countOf = (n, level) => `${n} ${level === "LGA" ? (n === 1 ? "LGA" : "LGAs") : `${level.toLowerCase()}${n === 1 ? "" : "s"}`}`;
 
 /**
- * Boundaries offered at a level. State is always open; every other level opens only once something is
- * picked one level up, and then offers only the boundaries under those picks. Each option shows how many
- * boundaries sit under it, as the old boundary level dropdown did.
+ * Boundaries offered at a level: always all of them, so a supervisor's boundaries can be picked at any level,
+ * in any order. Each option shows how many boundaries sit under it.
  */
-export function areaOptions(level, areas) {
-  const parentLevel = PARENT[level];
-  const parents = parentLevel ? areas[parentLevel] ?? [] : null;
-  const list = parents ? BY_LEVEL[level].filter((b) => parents.includes(b.parent)) : BY_LEVEL[level];
+export function areaOptions(level) {
   const child = CHILD[level];
-  return list.map((b) => ({ value: b.name, meta: child ? countOf(BY_LEVEL[child].filter((c) => c.parent === b.name).length, child) : undefined }));
+  return BY_LEVEL[level].map((b) => ({ value: b.name, meta: child ? countOf(BY_LEVEL[child].filter((c) => c.parent === b.name).length, child) : undefined }));
 }
 
-/** A level can be picked from once the level above it has a pick. */
-export const areaOpen = (level, areas) => !PARENT[level] || (areas[PARENT[level]] ?? []).length > 0;
+/** Every level can be picked from, in any order. */
+export const areaOpen = () => true;
 
-/** Set one level's picks, then drop picks further down that no longer sit under a picked boundary. */
+/** Set one level's picks. Picks at other levels are left as they are. */
 export function setArea(areas, level, picked) {
-  const next = { ...emptyAreas(), ...areas, [level]: picked };
-  for (const l of AREA_LEVELS.slice(AREA_LEVELS.indexOf(level) + 1)) {
-    const offered = areaOptions(l, next).map((o) => o.value);
-    next[l] = next[l].filter((v) => offered.includes(v));
-  }
-  return next;
+  return { ...emptyAreas(), ...areas, [level]: picked };
 }
 
 /** The levels with at least one boundary picked, broadest first. */
