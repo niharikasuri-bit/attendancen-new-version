@@ -87,7 +87,7 @@ const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out can each be switched off. Check-in has an opening and closing time; check-out says who records it.
 const full = (w) => ({ ...emptyWindow(), ...w });
 const closesEarly = (raw) => { const w = full(raw); return w.checkIn && !!w.opens && !!w.closes && w.closes <= w.opens; };
-// With check-in off the session is not recorded at all, so check-out is off too and nothing else is asked.
+// With check-in off there are no check-in times and check-out is off too; the session still stays in the template.
 const windowDone = (raw) => { const w = full(raw); return !w.checkIn || (!!w.opens && !!w.closes && !closesEarly(w) && (!w.checkOut || !!w.recorder)); };
 const windowsDone = (windows, count) => windows.slice(0, count).every(windowDone);
 

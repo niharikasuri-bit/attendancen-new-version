@@ -313,7 +313,7 @@ const DAY_STATUS = "HCM_ATTENDANCE_DAY_STATUS";
 
 /** How the day's attendance follows from the sessions, using the Frequency step's "What counts as a full day". */
 function dayRule(setup) {
-  const recorded = setup.sessions.filter((x) => x.checkIn !== false).length;
+  const recorded = setup.sessions.length;
   if (recorded < 2) return "Present when the session is marked, otherwise Absent";
   if (setup.fullDay === "Either session counts as a full day") return "Present when either session is marked, otherwise Absent";
   if (setup.fullDay === "Each session is half a day") return "Half day for one session, Present for both, otherwise Absent";
@@ -373,18 +373,17 @@ function eventColumns(event) {
     { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 16, group: "Where" },
     { code: BOUNDARY_NAME, label: "Boundary Name", width: 26, group: "Where" },
     ...setup.sessions.flatMap((x, i) => {
-      // A session with check-in off is not recorded, so it has no columns.
-      if (x.checkIn === false) return [];
+      // The session always stays in the template; with check-in off it just has no Check-in or Check-out column.
       const group = `${x.name}${x.checkIn !== false && x.opens && x.closes ? ` · ${x.opens} to ${x.closes}` : ""}`;
       return [
         ...(x.checkIn !== false ? [{ code: SESSION_CODE(i, "CHECK_IN"), label: `${x.name} · Check-in`, width: 14, group }] : []),
-        ...(x.checkOut !== false ? [{ code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, note: recorderNote(x.recorder), width: 14, group }] : []),
+        ...(x.checkIn !== false && x.checkOut !== false ? [{ code: SESSION_CODE(i, "CHECK_OUT"), label: `${x.name} · Check-out`, note: recorderNote(x.recorder), width: 14, group }] : []),
         ...(setup.face ? [{ code: SESSION_CODE(i, "FACE"), label: `${x.name} · Face`, note: "accuracy, PIN fallback, successful attempts", width: 30, group }] : []),
         ...(setup.sign ? [{ code: SESSION_CODE(i, "SIGN"), label: `${x.name} · Sign`, width: 12, group }] : []),
       ];
     }),
     ...(setup.sessions.some((x) => x.checkIn !== false && x.checkOut !== false) ? [{ code: TOTAL_HOURS, label: "Total hours", width: 14, group: "Day" }] : []),
-    ...(setup.sessions.some((x) => x.checkIn !== false) ? [{ code: DAY_STATUS, label: "Day attendance", note: dayRule(setup), width: 22, group: "Day" }] : []),
+    { code: DAY_STATUS, label: "Day attendance", note: dayRule(setup), width: 22, group: "Day" },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
   ];
