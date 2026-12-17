@@ -726,7 +726,7 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Set the check-in time and who records check-out for each session.</p>
                   {windowInfoOpen && (
                     <div className="relative mt-4">
-                      <AlertCard variant="default" label="Info" text="Attendance can be marked only while the check-in window is open. Once the window closes, attendance can no longer be marked for that session." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
+                      <AlertCard variant="default" label="Info" style={{ maxWidth: "none" }} text="Attendance can be marked only while the check-in window is open. Once the window closes, attendance can no longer be marked for that session." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
                       <button
                         type="button"
                         onClick={() => setWindowInfoOpen(false)}
