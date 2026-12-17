@@ -313,7 +313,7 @@ export default function ManageRegisters() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1240px] border-collapse text-left">
               <thead>
-                <tr className="border-y border-border bg-muted text-xs font-bold text-heading">
+                <tr className="border-y border-border bg-muted text-sm font-bold text-heading">
                   <th className="w-12 px-4 py-3">
                     <button
                       role="checkbox"
