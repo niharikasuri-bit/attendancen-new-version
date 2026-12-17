@@ -48,7 +48,7 @@ const USER = {
 
 // Like the register template: the register, its event and the boundary come first, then the user.
 // The boundary column is headed with the campaign's boundary levels (e.g. "Ward – Settlement").
-const userColumns = (withTeamCode, boundaryLabel = "Boundary") => [
+const userColumns = (withTeamCode, boundaryLabel = "Boundary Level") => [
   { code: REGISTER_ID, label: "Register ID", width: 22 },
   { code: USER.event, label: "Event", width: 40 },
   { code: USER.boundary, label: boundaryLabel, guideLabel: "Boundary", width: 30 },
@@ -682,9 +682,15 @@ export function buildUserMappingTemplate() {
   // Users picked on View Register go into the template as they are, each on their type's tab.
   const picked = getState().mappingUsers ?? [];
   const eventRoles = attendeeRoles(registers);
-  // Boundary levels are one answer for all events, so any event's levels head the boundary column.
-  const levels = LEVEL_ORDER.filter((l) => (getState().templateEvents?.[0]?.setup?.levels ?? []).includes(l));
-  const columnsFor = (sheet) => userColumns(sheet.teamCode, levels.length ? levels.join(" – ") : "Boundary");
+  // The boundary column is headed with the boundary levels, as in the register template ("State – LGA"):
+  // the levels of the registers being mapped, else the levels picked for the template.
+  const st = getState();
+  const used = new Set([
+    ...registers.flatMap((r) => String(r.boundary ?? "").split(",").map((x) => x.trim())),
+    ...(st.templateEvents?.[0]?.setup?.levels ?? st.templateLevels ?? []),
+  ]);
+  const levels = LEVEL_ORDER.filter((l) => used.has(l));
+  const columnsFor = (sheet) => userColumns(sheet.teamCode, levels.length ? levels.join(" – ") : "Boundary Level");
   // Attendees can only have the roles whose attendance this template takes; markers and approvers keep the full list.
   const rolesFor = (sheet) => (sheet.teamCode ? eventRoles : ROLE_OPTIONS);
   const sampleRoles = (sheet) => (sheet.teamCode && eventRoles !== ROLE_OPTIONS ? eventRoles : sheet.roles);

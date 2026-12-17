@@ -22,8 +22,7 @@ export default function MapSummary() {
       workbook={workbook}
       guide={USER_COLUMN_GUIDE}
       groups={USER_COLUMN_GROUPS}
-      locked={["User Role 1–5", "Boundary"]}
-      locked={["Event"]}
+      locked={["Event", "User Role 1–5", "Boundary"]}
       prefilled={["Register ID", ...(options.enrollment === "Different date for each user" || (options.eventModes && Object.values(options.eventModes).every((m) => m === "Different date for each user")) ? [] : ["Enrollment Date"])]}
     />
   );
