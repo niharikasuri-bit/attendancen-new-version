@@ -398,7 +398,7 @@ export default function MapTemplate() {
                       variant="default"
                       label="Info"
                       style={{ maxWidth: "none" }}
-                      text="Add a Team Code for each user on the Frontline Workers tab of the template. For example, give Amina and Musa 1, and Fatima 2. You can leave it blank."
+                      text="Add a team code for each user in the template. You can leave it blank."
                       textStyle={{ color: "#363636", paddingRight: "2rem" }}
                     />
                     <button
