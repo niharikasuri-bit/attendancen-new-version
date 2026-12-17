@@ -31,7 +31,7 @@ const CONSOLE_EVENTS = [
 ];
 
 /** System roles (the same list as the User Role dropdown in the user mapping file), each assigned to a boundary level in the microplan. */
-const MICROPLAN_ROLES = [
+export const MICROPLAN_ROLES = [
   { name: "Distributor", people: 188, level: "Settlement" },
   { name: "Transit post vaccinator", people: 20, level: "Settlement" },
   { name: "Registrar", people: 24, level: "Settlement" },

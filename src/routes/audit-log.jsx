@@ -7,7 +7,7 @@ import { FilterBar, FilterSelect } from "@/components/filters";
 import { getRegisters, useAttendanceStore } from "@/lib/attendance-store";
 import { Loader, usePageLoading } from "@/components/loader";
 
-const ACTIONS = ["Template Downloaded", "Register Generated", "Register Edited", "Register Deleted", "Users Mapped", "Register Downloaded", "Attendance Edited", "Checked In", "Checked Out"];
+const ACTIONS = ["Template Downloaded", "Register Generated", "Register Edited", "Register Deleted", "Users Mapped", "Register Downloaded", "Attendance Edited", "Checked In", "Checked Out", "User Added", "Users Uploaded"];
 
 // No sample history: the log shows only what happens in this copy.
 const SEED_LOG = [];

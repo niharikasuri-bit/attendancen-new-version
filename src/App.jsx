@@ -9,6 +9,7 @@ import UploadRegisters from "./routes/upload-registers";
 import MapTemplate from "./routes/map-template";
 import SupervisorHome from "./routes/supervisor-home";
 import SupervisorRegister from "./routes/supervisor-register";
+import { AddUser, BulkUploadUsers, UserManagement } from "./routes/user-management";
 import MapSummary from "./routes/map-summary";
 import UploadMapping from "./routes/upload-mapping";
 import ManageRegisters from "./routes/manage-registers";
@@ -20,6 +21,9 @@ const TITLES = {
   "/": "Choose Your Role",
   "/campaign": "Campaign Setup",
   "/supervisor": "Attendance",
+  "/users": "User Management",
+  "/users/new": "Add User",
+  "/users/upload": "Bulk Upload Users",
   "/attendance": "Attendance Setup & Management",
   "/attendance/customize": "Customize Attendance Register Template",
   "/attendance/register-summary": "Preview Your Attendance Register Template",
@@ -75,6 +79,9 @@ export default function App() {
       <Route path="/" element={<RoleSelect />} />
       <Route path="/campaign" element={<CampaignSetup />} />
       <Route path="/supervisor" element={<SupervisorHome />} />
+      <Route path="/users" element={<UserManagement />} />
+      <Route path="/users/new" element={<AddUser />} />
+      <Route path="/users/upload" element={<BulkUploadUsers />} />
       <Route path="/supervisor/registers/:registerId" element={<SupervisorRegister />} />
       <Route path="/attendance" element={<AttendanceHome />} />
       <Route path="/attendance/new-register" element={<Navigate to="/attendance/customize" replace />} />
