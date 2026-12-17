@@ -639,6 +639,7 @@ export function buildUserMappingTemplate() {
   // the event's start date); admins change it for users who start later. Older "date per user" choices stay blank.
   const enrollmentCellFor = (reg) => {
     if (options?.enrollment === "Different date for each user") return null;
+    if (options?.eventModes?.[reg?.event] === "Different date for each user") return null;
     const iso = options?.eventDates?.[reg?.event] || options?.enrollmentDate || reg?.eventFrom;
     return iso ? dateCell(iso) : { value: SAMPLE_ENROLLMENT_DATE, type: Date, format: "dd/mm/yyyy" };
   };

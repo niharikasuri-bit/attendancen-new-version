@@ -5,12 +5,16 @@ import { ChevronLeft, Info, Search, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
-import { BeforeYouBegin, MAPPING_STEPS } from "@/components/before-you-begin";
+import { DigitSelect, EventRow, EventTable, req } from "./customize-template";
 
 // Steps: 0 registers, 1 enrollment date.
 const LAST_STEP = 1;
 
 const PER_EVENT = "Different date for each event";
+// For each event: everyone starts on one date, or each user's date is entered in the template.
+const SAME_FOR_USERS = "Same date for all users";
+const PER_USER = "Different date for each user";
+const DATE_TABLE = "260px 280px minmax(0,1fr)";
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -204,8 +208,6 @@ export default function MapTemplate() {
   const selectable = firstTimeMapping ? registers : registers.filter((r) => !r.enrollmentSet || selected.includes(r.id));
   const hiddenCount = registers.length - selectable.length;
   const [noticeOpen, setNoticeOpen] = useState(true);
-  // Explain the steps ahead when the flow starts (not when coming back from the review page).
-  const [introOpen, setIntroOpen] = useState(!resuming);
 
   const loading = usePageLoading();
   const [step, setStep] = useState(() => Math.min(Math.max(Number(stepParam) || 0, 0), LAST_STEP));
@@ -214,11 +216,13 @@ export default function MapTemplate() {
   const events = useMemo(() => eventsOf(registers.filter((r) => selected.includes(r.id))), [registers, selected]);
   const [enrollmentDate, setEnrollmentDate] = useState(saved?.enrollmentDate ?? "");
   const [eventDates, setEventDates] = useState(saved?.eventDates ?? {});
+  const [eventModes, setEventModes] = useState(saved?.eventModes ?? {});
+  const modeOf = (e) => eventModes[e.name] || SAME_FOR_USERS;
   const oneDate = enrollmentDate || "2026-02-12";
   const dateOf = (e) => eventDates[e.name] || e.from;
   // Each event has its own enrollment date; registers without an event share one date.
   const useOne = !events.length;
-  const eventError = (e) => (dateOf(e) < e.from || dateOf(e) > e.to ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.` : "");
+  const eventError = (e) => (modeOf(e) === PER_USER ? "" : dateOf(e) < e.from || dateOf(e) > e.to ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.` : "");
   const datesValid = useOne ? !!oneDate : events.every((e) => !eventError(e));
   const canContinue = step === 0 ? selected.length > 0 : datesValid;
 
@@ -228,7 +232,8 @@ export default function MapTemplate() {
     attendanceActions.setMappingOptions({
       enrollment: PER_EVENT,
       enrollmentDate: oneDate,
-      eventDates: Object.fromEntries(events.map((e) => [e.name, useOne ? oneDate : dateOf(e)])),
+      eventDates: Object.fromEntries(events.filter((e) => modeOf(e) === SAME_FOR_USERS).map((e) => [e.name, dateOf(e)])),
+      eventModes: Object.fromEntries(events.map((e) => [e.name, modeOf(e)])),
     });
     navigate("/attendance/map-summary");
   };
@@ -297,17 +302,42 @@ export default function MapTemplate() {
                     hint="The campaign start date is selected by default. You can change it if needed."
                   />
                 ) : (
-                  events.map((e) => (
-                    <DateField
-                      key={e.name}
-                      id={`enrollment-${e.name}`}
-                      label={e.name}
-                      value={dateOf(e)}
-                      onChange={(iso) => setEventDates((d) => ({ ...d, [e.name]: iso }))}
-                      hint={`Runs ${range(e.from, e.to)}. The start date is selected by default. You can change it if needed.`}
-                      error={eventError(e)}
-                    />
-                  ))
+                  <EventTable columns={["Event", req("Enrollment date"), "Date"]} template={DATE_TABLE}>
+                    {events.map((e) => (
+                      <EventRow key={e.name} template={DATE_TABLE}>
+                        <span className="self-center text-sm font-semibold text-foreground">
+                          {e.name}
+                          <span className="mt-0.5 block text-xs font-normal text-[#505A5F]">Runs {range(e.from, e.to)}</span>
+                        </span>
+                        <DigitSelect
+                          label={`Enrollment date for ${e.name}`}
+                          options={[SAME_FOR_USERS, PER_USER]}
+                          value={modeOf(e)}
+                          onChange={(mode) => setEventModes((m) => ({ ...m, [e.name]: mode }))}
+                        />
+                        {modeOf(e) === SAME_FOR_USERS ? (
+                          <div className="self-center">
+                            <input
+                              type="date"
+                              aria-label={`Date for ${e.name}`}
+                              value={dateOf(e)}
+                              onChange={(ev) => setEventDates((d) => ({ ...d, [e.name]: ev.target.value }))}
+                              aria-invalid={!!eventError(e) || undefined}
+                              aria-describedby={eventError(e) ? `date-error-${e.name}` : undefined}
+                              className={`h-10 w-[200px] rounded border bg-card px-3 text-sm text-foreground ${eventError(e) ? "border-[#B91900]" : "border-[#505A5F]"}`}
+                            />
+                            {eventError(e) && (
+                              <p id={`date-error-${e.name}`} className="mt-1 text-xs font-semibold text-[#B91900]">
+                                {eventError(e)}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="self-center text-sm text-[#505A5F]">Enter each user’s date in the template</span>
+                        )}
+                      </EventRow>
+                    ))}
+                  </EventTable>
                 )}
               </>
             )}
@@ -330,7 +360,6 @@ export default function MapTemplate() {
           {step === LAST_STEP ? "Review Template" : "Next"}
         </button>
       </FlowFooter>
-      <BeforeYouBegin open={introOpen} onClose={() => setIntroOpen(false)} content={MAPPING_STEPS} />
     </AppShell>
   );
 }

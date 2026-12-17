@@ -6,7 +6,6 @@ import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/compo
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
-import { BeforeYouBegin, REGISTER_STEPS } from "@/components/before-you-begin";
 import { hasGeneratedRegisters } from "./attendance-home";
 import { Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
 
@@ -250,7 +249,7 @@ if (typeof window !== "undefined" && !window.__digitSelectedObserver) {
 }
 
 /** DIGIT dropdown for one choice from a list of plain strings. */
-function DigitSelect({ label, options, value, onChange, width }) {
+export function DigitSelect({ label, options, value, onChange, width }) {
   // Options are plain strings, or { name, description } to show a second line in the list.
   const items = options.map((o) => (typeof o === "string" ? { code: o, name: o } : { code: o.name, ...o }));
   const described = items.some((o) => o.description);
@@ -391,7 +390,7 @@ function ChoiceRow({ options, value, onChange, label }) {
   );
 }
 /** A table with one row per event, as on the Events question. */
-function EventTable({ columns, groups, template, children }) {
+export function EventTable({ columns, groups, template, children }) {
   return (
     <div className="mt-5 rounded-md border border-border">
       {groups && (
@@ -412,7 +411,7 @@ function EventTable({ columns, groups, template, children }) {
     </div>
   );
 }
-function EventRow({ template, children }) {
+export function EventRow({ template, children }) {
   return (
     <div className="grid items-start gap-4 border-t border-border px-4 py-2" style={{ gridTemplateColumns: template }}>
       {children}
@@ -432,7 +431,7 @@ function NotRecorded({ what, full = false }) {
 }
 
 /** Column or field label with a red asterisk for a required answer. */
-const req = (text) => (
+export const req = (text) => (
   <span key={text}>
     {text}
     <span className="text-[#B91900]" aria-hidden="true">
@@ -484,8 +483,6 @@ export default function CustomizeTemplate() {
   // `?step=last` means we came back from the review page: restore the saved answers.
   const [params] = useSearchParams();
   const resuming = params.get("step") !== null;
-  // Explain the steps ahead when the flow starts (not when coming back from the review page).
-  const [introOpen, setIntroOpen] = useState(!resuming);
   const saved = resuming ? getState().templateEvents ?? [] : [];
   const first = saved[0]?.setup;
   const [events, setEvents] = useState(() =>
@@ -874,7 +871,6 @@ export default function CustomizeTemplate() {
           </div>
         </DialogContent>
       </Dialog>
-      <BeforeYouBegin open={introOpen} onClose={() => setIntroOpen(false)} content={REGISTER_STEPS} />
     </AppShell>
   );
 }
