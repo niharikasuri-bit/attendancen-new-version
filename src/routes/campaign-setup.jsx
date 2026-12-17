@@ -130,7 +130,7 @@ function SetupTabs() {
                 <Fingerprint className="size-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
                 Manage Attendance
               </h2>
-              <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">Attendance is taken in registers.</p>
+              <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">Attendance is taken in registers. A supervisor uses a register to mark the users in that register present or absent. Set up the registers first, then add users to each register.</p>
             </div>
             <div className="flex flex-wrap gap-4 border-t border-border px-6 py-4">
               <Link
