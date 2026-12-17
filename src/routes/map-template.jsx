@@ -65,18 +65,18 @@ function DateField({ id, label, value, onChange, hint, error }) {
 function SearchField({ id, label, value, onChange, placeholder }) {
   return (
     <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="block text-xs font-medium text-foreground">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-foreground">
         {label}
       </label>
-      <div className="relative mt-1">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
         <input
           id={id}
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-input bg-card py-2 pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+          className="w-full rounded-md border border-[#505A5F] bg-card py-2.5 pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
         />
       </div>
     </div>
@@ -397,8 +397,8 @@ export default function MapTemplate() {
                   <ChoiceRow
                     label="Do these users work in teams?"
                     options={[
-                      { value: "Yes", label: "Yes", chip: "Add a Team Code column to the Frontline Workers tab of the template." },
-                      { value: "No", label: "No", chip: "Leave the Team Code column out of the template." },
+                      { value: "Yes", label: "Yes", chip: "The template will have a Team Code column on the Frontline Workers tab." },
+                      { value: "No", label: "No", chip: "The template will not have a Team Code column." },
                     ]}
                     value={teams}
                     onChange={setTeams}
