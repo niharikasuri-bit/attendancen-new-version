@@ -381,11 +381,11 @@ export function ChoiceRow({ options, value, onChange, label, stacked = false }) 
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex items-center ${chips ? "gap-3 px-4 py-3" : "gap-2 px-3 py-2"} rounded-md border text-left text-sm font-semibold ${
+          className={`flex ${stacked ? "items-start" : "items-center"} ${chips ? "gap-3 px-4 py-3" : "gap-2 px-3 py-2"} rounded-md border text-left text-sm font-semibold ${
             value === o.value ? "border-primary bg-selected-bg text-heading" : "border-border bg-card text-foreground hover:border-muted-foreground/30"
           }`}
         >
-          <RadioDot selected={value === o.value} />
+          <RadioDot selected={value === o.value} className={stacked ? "mt-px" : ""} />
           {o.chip ? (
             <span className="min-w-0">
               <span className="block text-sm font-bold">{o.label}</span>

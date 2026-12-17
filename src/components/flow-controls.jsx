@@ -23,11 +23,11 @@ export function Checkbox({ checked, indeterminate = false, size = "size-4", inve
 export function RadioDot({ selected, className = "" }) {
   return (
     <span
-      className={`flex size-4.5 shrink-0 items-center justify-center rounded-full border-2 ${
+      className={`box-border flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 ${
         selected ? "border-primary" : "border-muted-foreground/40"
       } ${className}`}
     >
-      {selected && <span className="size-2 rounded-full bg-primary" />}
+      {selected && <span className="block size-2 shrink-0 rounded-full bg-primary" />}
     </span>
   );
 }
