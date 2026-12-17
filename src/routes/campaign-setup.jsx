@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, CloudUpload, Fingerprint, ListChecks, MapPinned, PackagePlus, Pencil } from "lucide-react";
+import { ClipboardList, CloudUpload, Fingerprint, Inbox, ListChecks, MapPinned, PackagePlus, Pencil, Wallet } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 
 const DELIVERY_COPY =
@@ -76,6 +76,8 @@ function TaskList({ tasks }) {
   );
 }
 
+const ATTENDANCE = TASKS.find((t) => t.to === "/attendance");
+
 const SETUP_TABS = [
   { id: "attendance", label: "Attendance" },
   { id: "payments", label: "Payments" },
@@ -117,14 +119,36 @@ function SetupTabs() {
           );
         })}
       </div>
-      <div id="setup-panel" role="tabpanel" aria-labelledby={`setup-tab-${tab}`} className="px-5 pb-5">
+      <div id="setup-panel" role="tabpanel" aria-labelledby={`setup-tab-${tab}`}>
         {tab === "attendance" ? (
           <>
-            <SectionHeading>Post Campaign Creation Setup</SectionHeading>
-            <TaskList tasks={TASKS.filter((t) => t.to === "/attendance")} />
+            <div className="grid gap-3 p-6">
+              <h2 className="flex items-center gap-2 text-xl font-bold text-heading">
+                <Fingerprint className="size-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                {ATTENDANCE.title}
+              </h2>
+              <p className="text-sm text-muted-foreground">{ATTENDANCE.description}</p>
+            </div>
+            <div className="border-t border-border px-6 py-4">
+              <Link
+                to={ATTENDANCE.to}
+                className="inline-flex h-10 min-w-[240px] items-center justify-center rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {ATTENDANCE.action}
+              </Link>
+            </div>
           </>
         ) : (
-          <p className="pt-5 text-sm text-muted-foreground">Payment setup is not in this prototype yet.</p>
+          <div className="grid gap-3 p-6">
+            <h2 className="flex items-center gap-2 text-xl font-bold text-heading">
+              <Wallet className="size-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              Payments
+            </h2>
+            <p role="status" className="flex items-center gap-2 rounded-md border border-dashed border-[#B1B4B6] bg-[#FAFAFA] px-4 py-3 text-sm text-muted-foreground">
+              <Inbox className="size-4 shrink-0" aria-hidden="true" />
+              Payment setup is not in this prototype yet.
+            </p>
+          </div>
         )}
       </div>
     </div>
