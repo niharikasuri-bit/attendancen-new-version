@@ -68,6 +68,14 @@ const FACE_DEFAULTS = { faceMatch: "85", faceChecks: "2", faceGap: "2 hours", fa
 const faceTimesWrong = (s) => s.face && !!s.faceFrom && !!s.faceTo && s.faceTo <= s.faceFrom;
 // How the two sessions of a twice-a-day event add up to a working day (asked on Frequency).
 const FREQ_TABLE = "260px 320px minmax(0,1fr)";
+// The full-day options, each explained under its name in the list.
+const FULL_DAY_OPTIONS = [
+  { name: "Both sessions, or the day does not count", description: "Missing either session means the day is not counted" },
+  { name: "Either session counts as a full day", description: "One session is enough for a full day" },
+  { name: "Each session is half a day", description: "One session is half a day, both make a full day" },
+];
+// A function, because req is defined further down this file.
+const fullDayHeader = () => req("What counts as a full day");
 const FULL_DAY = ["Both sessions, or the day does not count", "Either session counts as a full day", "Each session is half a day"];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
@@ -439,14 +447,22 @@ function NotRecorded({ what, full = false }) {
 }
 
 /** Column or field label with a red asterisk for a required answer. */
-export const req = (text) => (
-  <span key={text}>
-    {text}
-    <span className="text-[#B91900]" aria-hidden="true">
-      {" "}*
+export const req = (text) => {
+  // The asterisk stays on the same line as the last word, so it never wraps alone.
+  const words = String(text).split(" ");
+  const last = words.pop();
+  return (
+    <span key={text}>
+      {words.length ? `${words.join(" ")} ` : ""}
+      <span className="whitespace-nowrap">
+        {last}
+        <span className="text-[#B91900]" aria-hidden="true">
+          {" "}*
+        </span>
+      </span>
     </span>
-  </span>
-);
+  );
+};
 
 function SameCheckbox({ label, checked, onChange }) {
   return (
@@ -694,7 +710,7 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Choose whether the template asks for a face check, a signature, or both in each event.</p>
                   {pinInfoOpen && (
                     <div className="relative mt-4">
-                      <AlertCard variant="default" label="Info" style={{ maxWidth: "none" }} text="If a face does not match, the person can use their PIN instead, so PIN backup is always on. Location is saved with every face check." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
+                      <AlertCard variant="default" label="Info" style={{ maxWidth: "none" }} text="If a face does not match, the person can use their PIN instead. This is always on. Location is saved with every face check." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
                       <button
                         type="button"
                         onClick={() => setPinInfoOpen(false)}
@@ -708,8 +724,8 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.marking} checked={markMode === "same"} onChange={(on) => setMarkMode(on ? "same" : "different")} />}
                   {(() => {
                     // Same layout as the check-in / check-out table: a Face check block, then a Signature block.
-                    const cols = "130px auto minmax(0,1fr)";
-                    const faceBlock = "grid grid-cols-[96px_84px_92px_136px_96px_96px_124px] items-center gap-x-3 gap-y-1 py-2.5";
+                    const cols = "100px auto minmax(0,1fr)";
+                    const faceBlock = "grid grid-cols-[96px_110px_104px_120px_104px_104px_116px] items-center gap-x-3 gap-y-1 py-2.5";
                     const signBlock = "grid grid-cols-[96px] items-center gap-y-1 border-l border-border py-2.5 pl-6";
                     return (
                       <div className="mt-5 rounded-md border border-border">
@@ -717,12 +733,12 @@ export default function CustomizeTemplate() {
                           <span className="self-center">Event</span>
                           <div className={`${faceBlock} content-center`}>
                             <span>Face check</span>
-                            {req("Match (%)")}
-                            {req("Times a day")}
-                            {req("Gap between checks")}
-                            {req("From")}
-                            {req("To")}
-                            <span>PIN backup</span>
+                            {req("Face match needed (%)")}
+                            {req("Face checks per day")}
+                            {req("Wait between face checks")}
+                            {req("First face check at")}
+                            {req("Last face check at")}
+                            <span>PIN if face does not match</span>
                           </div>
                           <div className={`${signBlock} content-center`}>
                             <span>Signature</span>
@@ -740,13 +756,13 @@ export default function CustomizeTemplate() {
                                 <Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} onChange={(face) => setMark({ face })} />
                                 {s.face ? (
                                   <>
-                                    <DigitSelect label={`Match needed (%) ${at}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => setMark({ faceMatch })} />
-                                    <DigitSelect label={`Face checks a day ${at}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => setMark({ faceChecks })} />
-                                    <DigitSelect label={`Gap between face checks ${at}`} options={FACE_GAPS} value={s.faceGap} onChange={(faceGap) => setMark({ faceGap })} />
-                                    <DigitSelect label={`Face checks from ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => setMark({ faceFrom })} />
-                                    <DigitSelect label={`Face checks to ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} />
+                                    <DigitSelect label={`Face match needed (%) ${at}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => setMark({ faceMatch })} />
+                                    <DigitSelect label={`Face checks per day ${at}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => setMark({ faceChecks })} />
+                                    <DigitSelect label={`Wait between face checks ${at}`} options={FACE_GAPS} value={s.faceGap} onChange={(faceGap) => setMark({ faceGap })} />
+                                    <DigitSelect label={`First face check at ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => setMark({ faceFrom })} />
+                                    <DigitSelect label={`Last face check at ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} />
                                     {/* PIN backup can't be changed: anyone whose face does not match can always use their PIN. */}
-                                    <Switch label={`PIN backup ${at}, always on`} checked disabled text="Always on" onChange={() => {}} />
+                                    <Switch label={`PIN if face does not match ${at}, always on`} checked disabled text="Always on" onChange={() => {}} />
                                   </>
                                 ) : (
                                   <span className="col-span-full col-start-2 flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]">No face check for this event</span>
@@ -761,7 +777,7 @@ export default function CustomizeTemplate() {
                       </div>
                     );
                   })()}
-                  {picked.some((e) => faceTimesWrong(setupOf(e.name))) && <p className="mt-3 text-sm text-destructive">The "To" time must be later than the "From" time.</p>}
+                  {picked.some((e) => faceTimesWrong(setupOf(e.name))) && <p className="mt-3 text-sm text-destructive">The last check must be later than the first check.</p>}
                 </>
               )}
 
@@ -772,25 +788,25 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.sessions} checked={freqMode === "same"} onChange={(on) => setFreqMode(on ? "same" : "different")} />}
                   {sameFreq && (
                     <div>
-                      <EventTable columns={["Event", req("Frequency"), shared.frequency === "Twice a day" ? req("A full day is") : ""]} template={FREQ_TABLE}>
+                      <EventTable columns={["Event", req("Frequency"), shared.frequency === "Twice a day" ? fullDayHeader() : ""]} template={FREQ_TABLE}>
                         <EventRow template={FREQ_TABLE}>
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
                           <DigitSelect label={"Times a day for all events"} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={shared.frequency} onChange={(frequency) => setShared((x) => ({ ...x, frequency }))} width={320} />
-                          {shared.frequency === "Twice a day" ? <DigitSelect label={"A full day is for all events"} options={FULL_DAY} value={shared.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => setShared((x) => ({ ...x, fullDay }))} width={360} /> : <span />}
+                          {shared.frequency === "Twice a day" ? <DigitSelect label={"What counts as a full day for all events"} options={FULL_DAY_OPTIONS} value={shared.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => setShared((x) => ({ ...x, fullDay }))} width={360} /> : <span />}
                         </EventRow>
                       </EventTable>
                     </div>
                   )}
                   {!sameFreq && (
                     <div>
-                    <EventTable columns={["Event", req("Frequency"), picked.some((e) => setupOf(e.name).frequency === "Twice a day") ? req("A full day is") : ""]} template={FREQ_TABLE}>
+                    <EventTable columns={["Event", req("Frequency"), picked.some((e) => setupOf(e.name).frequency === "Twice a day") ? fullDayHeader() : ""]} template={FREQ_TABLE}>
                       {picked.map((e) => {
                         const s = setupOf(e.name);
                         return (
                           <EventRow key={e.name} template={FREQ_TABLE}>
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <DigitSelect label={`Times a day for ${e.name}`} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={s.frequency} onChange={(frequency) => update(e.name, { frequency })} width={320} />
-                            {s.frequency === "Twice a day" ? <DigitSelect label={`A full day is for ${e.name}`} options={FULL_DAY} value={s.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => update(e.name, { fullDay })} width={360} /> : <span />}
+                            {s.frequency === "Twice a day" ? <DigitSelect label={`What counts as a full day for ${e.name}`} options={FULL_DAY_OPTIONS} value={s.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => update(e.name, { fullDay })} width={360} /> : <span />}
                           </EventRow>
                         );
                       })}

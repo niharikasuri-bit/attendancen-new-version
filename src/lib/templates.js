@@ -382,9 +382,9 @@ function eventInstructions(events) {
         x.checkIn !== false && x.checkOut !== false && x.recorder ? [`   ${x.name} check-out: ${recorderNote(x.recorder)}`] : [],
       ),
       ...(e.setup.face && e.setup.faceMatch
-        ? [`   Face check: ${e.setup.faceMatch}% match, ${e.setup.faceChecks} ${e.setup.faceChecks === "1" ? "time" : "times"} a day, ${e.setup.faceGap} apart, from ${e.setup.faceFrom} to ${e.setup.faceTo}. PIN backup is always on.`]
+        ? [`   Face check: ${e.setup.faceMatch}% match, ${e.setup.faceChecks} ${e.setup.faceChecks === "1" ? "time" : "times"} a day, ${e.setup.faceGap} apart, from ${e.setup.faceFrom} to ${e.setup.faceTo}. If the face does not match, the PIN can be used.`]
         : []),
-      ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   A full day is: ${e.setup.fullDay}`] : []),
+      ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   What counts as a full day: ${e.setup.fullDay}`] : []),
     ]),
     "",
     "1. There is one tab for each event, with one row for each register.",
