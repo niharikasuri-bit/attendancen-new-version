@@ -370,7 +370,7 @@ function Field({ label, required, tip, children }) {
   );
 }
 
-function ChoiceRow({ options, value, onChange, label }) {
+export function ChoiceRow({ options, value, onChange, label }) {
   const chips = options.some((o) => o.chip);
   return (
     <div role="radiogroup" aria-label={label} className={chips ? "grid max-w-[640px] grid-cols-2 gap-3" : "flex flex-wrap gap-2"}>

@@ -6,7 +6,7 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
 import { AlertCard } from "@egovernments/digit-ui-components";
-import { DigitSelect, EventRow, EventTable, MultiSelect, Stepper, req } from "./customize-template";
+import { ChoiceRow, DigitSelect, EventRow, EventTable, MultiSelect, Stepper, req } from "./customize-template";
 
 // Steps: 0 registers, 1 dates (enrollment set here, de-enrollment explained), 2 team code.
 // De-enrollment date and team code are not set here: they are explained, then filled in the template.
@@ -237,6 +237,7 @@ export default function MapTemplate() {
   const [enrollmentDate, setEnrollmentDate] = useState(saved?.enrollmentDate ?? "");
   const [eventDates, setEventDates] = useState(saved?.eventDates ?? {});
   const [eventModes, setEventModes] = useState(saved?.eventModes ?? {});
+  const [teams, setTeams] = useState(saved?.teams ?? "Yes");
   const modeOf = (e) => eventModes[e.name] || SAME_FOR_USERS;
   const oneDate = enrollmentDate || "2026-02-12";
   const dateOf = (e) => eventDates[e.name] || e.from;
@@ -254,6 +255,7 @@ export default function MapTemplate() {
       enrollmentDate: oneDate,
       eventDates: Object.fromEntries(events.filter((e) => modeOf(e) === SAME_FOR_USERS).map((e) => [e.name, dateOf(e)])),
       eventModes: Object.fromEntries(events.map((e) => [e.name, modeOf(e)])),
+      teams,
     });
     navigate("/attendance/map-summary");
   };
@@ -387,18 +389,20 @@ export default function MapTemplate() {
 
             {step === 2 && (
               <>
-                <h2 className="text-2xl font-bold text-heading">Which users work in the same team?</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  This is the team code. Users with the same team code are in the same team, for example 1, 2 or 3.
+                <h2 className="text-2xl font-bold text-heading">Do these users work in teams?</h2>
+                <div className="mt-4">
+                  <ChoiceRow
+                    label="Do these users work in teams?"
+                    options={[{ value: "Yes", label: "Yes" }, { value: "No", label: "No" }]}
+                    value={teams}
+                    onChange={setTeams}
+                  />
+                </div>
+                <p className="mt-3 text-sm text-[#505A5F]" aria-live="polite">
+                  {teams === "Yes"
+                    ? "The template will have a Team Code column on the Frontline Workers tab. Give users in the same team the same code, for example 1, 2 or 3."
+                    : "The template will not have a Team Code column."}
                 </p>
-                <AlertCard
-                  className="mt-4"
-                  variant="default"
-                  label="Info"
-                  style={{ maxWidth: "none" }}
-                  textStyle={{ color: "#363636" }}
-                  text="Nothing to set here. Add a Team Code for each user on the Frontline Workers tab of the generated template. You can leave it blank."
-                />
               </>
             )}
             </div>

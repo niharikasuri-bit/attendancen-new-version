@@ -698,7 +698,9 @@ export function buildUserMappingTemplate() {
   // Users picked on View Register go into the template as they are, each on their type's tab.
   const picked = getState().mappingUsers ?? [];
   const eventRoles = attendeeRoles(registers);
-  const columnsFor = (sheet) => userColumns(sheet.teamCode);
+  // Team Code is only on the Frontline Workers tab, and only when the users work in teams.
+  const teamOn = (sheet) => sheet.teamCode && options?.teams !== "No";
+  const columnsFor = (sheet) => userColumns(teamOn(sheet));
   // Attendees can only have the roles whose attendance this template takes; markers and approvers keep the full list.
   const rolesFor = (sheet) => (sheet.teamCode ? eventRoles : ROLE_OPTIONS);
   const sampleRoles = (sheet) => (sheet.teamCode && eventRoles !== ROLE_OPTIONS ? eventRoles : sheet.roles);
@@ -724,7 +726,7 @@ export function buildUserMappingTemplate() {
             null,
             enrollmentCellFor(reg),
             deenrollmentCell,
-            ...(sheet.teamCode ? [null] : []),
+            ...(teamOn(sheet) ? [null] : []),
             crypto.randomUUID(),
           ]),
         );
@@ -750,7 +752,7 @@ export function buildUserMappingTemplate() {
           null,
           enrollmentCellFor(reg),
           deenrollmentCell,
-          ...(sheet.teamCode ? [(i % 3) + 1] : []),
+          ...(teamOn(sheet) ? [(i % 3) + 1] : []),
           crypto.randomUUID(),
         ]);
       }
