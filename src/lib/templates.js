@@ -698,8 +698,8 @@ export function buildUserMappingTemplate() {
   // Users picked on View Register go into the template as they are, each on their type's tab.
   const picked = getState().mappingUsers ?? [];
   const eventRoles = attendeeRoles(registers);
-  // Team Code is only on the Frontline Workers tab, and only when the users work in teams.
-  const teamOn = (sheet) => sheet.teamCode && options?.teams !== "No";
+  // Team Code is only on the Frontline Workers tab. It is always there, and can be left blank.
+  const teamOn = (sheet) => sheet.teamCode;
   const columnsFor = (sheet) => userColumns(teamOn(sheet));
   // Attendees can only have the roles whose attendance this template takes; markers and approvers keep the full list.
   const rolesFor = (sheet) => (sheet.teamCode ? eventRoles : ROLE_OPTIONS);
