@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
+import { AREA_LEVELS, areaOptions, emptyAreas, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
@@ -79,7 +80,7 @@ const fullDayHeader = () => req("What counts as a full day");
 const FULL_DAY = ["Both sessions, or the day does not count", "Either session counts as a full day", "Each session is half a day"];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
-const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, ...FACE_DEFAULTS, frequency: "Once a day", windows: emptyWindows(), fullDay: FULL_DAY[0] });
+const newEventSetup = () => ({ levels: [], areas: emptyAreas(), roles: [], face: true, sign: true, ...FACE_DEFAULTS, frequency: "Once a day", windows: emptyWindows(), fullDay: FULL_DAY[0] });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out each have a window: it opens, then closes. Check-out opens once check-in has closed.
 // A closing time is optional: "No closing time" keeps check-in or check-out open for the rest of the day.
@@ -500,7 +501,7 @@ const BoundaryTip = (
   </InfoTooltip>
 );
 
-const levelOptions = BOUNDARY_LEVELS.map((l) => ({ value: l.label, meta: l.count }));
+const WHERE_COLS = "200px repeat(4, minmax(0, 1fr))";
 const dateClass = "w-full rounded-md border border-[#505A5F] bg-card px-2.5 py-1.5 text-sm text-[#505A5F] focus:border-primary focus:outline-none";
 
 export default function CustomizeTemplate() {
@@ -531,7 +532,9 @@ export default function CustomizeTemplate() {
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
   // Boundary levels are asked once for the whole template: every register covers one boundary, or a group of boundaries, at these levels.
   const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? "same");
-  const [sharedLevels, setSharedLevels] = useState(() => (first?.whereMode !== "different" ? first?.levels ?? [] : []));
+  // The boundaries picked at each level (State, LGA, Ward, Settlement); the levels are the ones with a pick.
+  const [sharedAreas, setSharedAreas] = useState(() => (first?.whereMode !== "different" && first?.areas ? first.areas : emptyAreas()));
+  const sharedLevels = levelsOf(sharedAreas);
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
   const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode !== "different" ? first?.roles ?? [] : []));
   // Verification: one set of answers for all events (ticked by default) or a row per event.
@@ -561,7 +564,7 @@ export default function CustomizeTemplate() {
   const sameRecord = single || (sameFreq && recordMode === "same");
   const setupOf = (name) => {
     const s = { ...newEventSetup(), ...setups[name] };
-    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameMark ? sharedMark : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
+    return { ...s, ...(sameWhere ? { levels: sharedLevels, areas: sharedAreas } : { levels: levelsOf(s.areas) }), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameMark ? sharedMark : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
   };
   // Levels any picked event uses: the roles shared by all events can come from any of them.
   const allLevels = sameWhere ? sharedLevels : levelOrder([...new Set(picked.flatMap((e) => setupOf(e.name).levels))]);
@@ -715,31 +718,41 @@ export default function CustomizeTemplate() {
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
-                  {sameWhere ? (
-                    // One answer for every event, so a single field instead of a table.
-                    <Field label="Boundary Level" required tip={BoundaryTip}>
-                      <div className="w-[360px] max-w-full">
-                        <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
-                      </div>
-                    </Field>
-                  ) : (
-                    <div>
-                      <EventTable columns={["Event", req("Boundary Levels")]} template="260px 360px">
-                        {picked.map((e) => (
-                          <EventRow key={e.name} template="260px 360px">
-                            <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <MultiSelect
-                              label={`Boundary levels for ${e.name}`}
-                              placeholder="Select boundary levels..."
-                              options={levelOptions}
-                              selected={setupOf(e.name).levels}
-                              onChange={(levels) => update(e.name, { levels: levelOrder(levels) })}
-                            />
-                          </EventRow>
-                        ))}
-                      </EventTable>
+                  {/* One column per boundary level, divided by lines; each a dropdown of the boundaries at that level. */}
+                  <div className="mt-5 rounded-md border border-border">
+                    <div className="grid rounded-t-md bg-muted text-xs font-bold text-foreground" style={{ gridTemplateColumns: WHERE_COLS }}>
+                      <span className="px-4 py-2.5">Event</span>
+                      {AREA_LEVELS.map((l) => (
+                        <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
+                          {l}
+                        </span>
+                      ))}
                     </div>
-                  )}
+                    {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
+                      const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
+                      const pick = (level, list) => {
+                        const next = setArea(areas, level, list);
+                        return e.shared ? setSharedAreas(next) : update(e.name, { areas: next, levels: levelsOf(next) });
+                      };
+                      return (
+                        <div key={e.name} className="grid border-t border-border" style={{ gridTemplateColumns: WHERE_COLS }}>
+                          <span className="self-center px-4 py-2 text-sm font-semibold text-foreground">{e.name}</span>
+                          {AREA_LEVELS.map((l) => (
+                            <div key={l} className="flex border-l border-[#D6D5D4] px-3 py-2">
+                              <MultiSelect
+                                label={`${l} for ${e.shared && !single ? "all events" : e.name}`}
+                                placeholder={`Select ${l === "LGA" ? "LGAs" : `${l.toLowerCase()}s`}...`}
+                                options={areaOptions(l, areas)}
+                                selected={areas[l] ?? []}
+                                onChange={(list) => pick(l, list)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">Pick the boundaries where attendance is taken. A level left empty is not used.</p>
                 </>
               )}
 
