@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardList, CloudUpload, Fingerprint, Inbox, ListChecks, MapPinned, PackagePlus, Pencil, Wallet } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
+import { hasGeneratedRegisters } from "./attendance-home";
 
 const DELIVERY_COPY =
   "Add key details about how the resources will be delivered. This includes setting the delivery dates, the number of cycles and rounds, and any rules or conditions that need to be followed. These settings help make sure the campaign runs smoothly and reaches the right people at the right time.";
@@ -86,6 +87,8 @@ const SETUP_TABS = [
 /** Attendance | Payments, as the tabs on the Studio Published Service page. */
 function SetupTabs() {
   const [tab, setTab] = useState("attendance");
+  // First time: Setup Attendance. Once registers exist: Manage Attendance Register.
+  const returning = hasGeneratedRegisters();
   const onKeyDown = (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
@@ -132,15 +135,15 @@ function SetupTabs() {
             <div className="flex flex-wrap gap-4 border-t border-border px-6 py-4">
               <Link
                 to="/attendance/map-template"
-                className="w-[190px] rounded-sm border border-primary bg-card px-4 py-2 text-center text-xs font-medium text-primary hover:border-[#A33E0B] hover:bg-[#FBEEE8] hover:text-[#A33E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="min-w-[190px] whitespace-nowrap rounded-sm border border-primary bg-card px-4 py-2 text-center text-xs font-medium text-primary hover:border-[#A33E0B] hover:bg-[#FBEEE8] hover:text-[#A33E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Add User
               </Link>
               <Link
-                to={ATTENDANCE.to}
-                className="w-[190px] rounded-sm border border-primary bg-primary px-4 py-2 text-center text-xs font-medium text-primary-foreground hover:bg-[#A63E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                to={returning ? "/attendance/registers" : ATTENDANCE.to}
+                className="min-w-[190px] whitespace-nowrap rounded-sm border border-primary bg-primary px-4 py-2 text-center text-xs font-medium text-primary-foreground hover:bg-[#A63E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                {ATTENDANCE.action}
+                {returning ? "Manage Attendance Register" : ATTENDANCE.action}
               </Link>
             </div>
           </>
