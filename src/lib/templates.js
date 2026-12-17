@@ -47,11 +47,10 @@ const USER = {
 };
 
 // Like the register template: the register, its event and the boundary come first, then the user.
-// The boundary column is headed with the campaign's boundary levels (e.g. "Ward – Settlement").
-const userColumns = (withTeamCode, boundaryLabel = "Boundary Level") => [
+const userColumns = (withTeamCode) => [
   { code: REGISTER_ID, label: "Register ID", width: 22 },
   { code: USER.event, label: "Event", width: 40 },
-  { code: USER.boundary, label: boundaryLabel, guideLabel: "Boundary", width: 30 },
+  { code: USER.boundary, label: "Boundary Level", guideLabel: "Boundary", width: 30 },
   { code: USER.boundaryCode, label: "Boundary Code", width: 64, hidden: true },
   { code: USER.workerId, label: "User ID", width: 30 },
   { code: USER.name, label: "Name", width: 25 },
@@ -682,15 +681,7 @@ export function buildUserMappingTemplate() {
   // Users picked on View Register go into the template as they are, each on their type's tab.
   const picked = getState().mappingUsers ?? [];
   const eventRoles = attendeeRoles(registers);
-  // The boundary column is headed with the boundary levels, as in the register template ("State – LGA"):
-  // the levels of the registers being mapped, else the levels picked for the template.
-  const st = getState();
-  const used = new Set([
-    ...registers.flatMap((r) => String(r.boundary ?? "").split(",").map((x) => x.trim())),
-    ...(st.templateEvents?.[0]?.setup?.levels ?? st.templateLevels ?? []),
-  ]);
-  const levels = LEVEL_ORDER.filter((l) => used.has(l));
-  const columnsFor = (sheet) => userColumns(sheet.teamCode, levels.length ? levels.join(" – ") : "Boundary Level");
+  const columnsFor = (sheet) => userColumns(sheet.teamCode);
   // Attendees can only have the roles whose attendance this template takes; markers and approvers keep the full list.
   const rolesFor = (sheet) => (sheet.teamCode ? eventRoles : ROLE_OPTIONS);
   const sampleRoles = (sheet) => (sheet.teamCode && eventRoles !== ROLE_OPTIONS ? eventRoles : sheet.roles);
