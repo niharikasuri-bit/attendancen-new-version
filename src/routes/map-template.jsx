@@ -21,7 +21,7 @@ const PER_EVENT = "Different date for each event";
 // For each event: everyone starts on one date, or each user's date is entered in the template.
 const SAME_FOR_USERS = "Same date for all users";
 const PER_USER = "Different date for each user";
-const DATE_TABLE = "220px 260px minmax(0,1fr) 260px";
+const DATE_TABLE = "200px 240px 220px minmax(0,1fr)";
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -311,9 +311,9 @@ export default function MapTemplate() {
 
             {step === 1 && (
               <>
-                <h2 className="text-2xl font-bold text-heading">From and until which date should attendance be marked for these users?</h2>
+                <h2 className="text-2xl font-bold text-heading">When should attendance start and end for these users?</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Users appear on the register from the enrollment date and can be marked Present or Absent. They leave the register after the de-enrollment date. For users who start later or stop early, add their dates in the template.
+                  Users can be marked Present or Absent from their enrollment date until their de-enrollment date. If a user starts on a later day or stops before the event ends, enter that user's date in the Enrollment Date or De-enrollment Date column of the generated template.
                 </p>
                 {!events.length ? (
                   <DateField
