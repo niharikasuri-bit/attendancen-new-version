@@ -286,7 +286,7 @@ export const REGISTER_COLUMN_GROUPS = [
   { pattern: /^(Boundary Level|(State|LGA|Ward|Settlement)( – .+)?)$/, label: "Where", help: "From your setup: the boundary of this register." },
   { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
   { pattern: / · (Check-in|Check-out)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled during the event, within the session times shown above." },
-  { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "marking", help: "Empty now. Filled during the event." },
+  { pattern: /( · (Face|Sign)|^Total hours|^Day attendance)$/, label: "Face, Sign, Total hours, Day attendance", tone: "marking", help: "Empty now. Filled during the event. Day attendance follows the rule shown under it." },
   {
     pattern: /^(Country|Province|District|Administrative Post|Locality|Village)$/,
     label: "Boundary (Country → Village)",
@@ -309,6 +309,16 @@ function nextRegisterIds(count) {
 const LEVEL_ORDER = ["State", "LGA", "Ward", "Settlement"];
 const SESSION_CODE = (i, part) => `HCM_ATTENDANCE_SESSION_${i + 1}_${part}`;
 const TOTAL_HOURS = "HCM_ATTENDANCE_TOTAL_HOURS";
+const DAY_STATUS = "HCM_ATTENDANCE_DAY_STATUS";
+
+/** How the day's attendance follows from the sessions, using the Frequency step's "What counts as a full day". */
+function dayRule(setup) {
+  const recorded = setup.sessions.filter((x) => x.checkIn !== false).length;
+  if (recorded < 2) return "Present when the session is marked, otherwise Absent";
+  if (setup.fullDay === "Either session counts as a full day") return "Present when either session is marked, otherwise Absent";
+  if (setup.fullDay === "Each session is half a day") return "Half day for one session, Present for both, otherwise Absent";
+  return "Present only when both sessions are marked, otherwise Absent";
+}
 
 /** The area's chain of parents, e.g. { State, LGA, Ward, Settlement } for a settlement. */
 function areaChain(level, name) {
@@ -364,6 +374,7 @@ function eventColumns(event) {
       ];
     }),
     ...(setup.sessions.some((x) => x.checkIn !== false && x.checkOut !== false) ? [{ code: TOTAL_HOURS, label: "Total hours", width: 14, group: "Day" }] : []),
+    ...(setup.sessions.some((x) => x.checkIn !== false) ? [{ code: DAY_STATUS, label: "Day attendance", note: dayRule(setup), width: 22, group: "Day" }] : []),
     { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
@@ -385,6 +396,7 @@ function eventInstructions(events) {
         ? [`   Face check: ${e.setup.faceMatch}% match, ${e.setup.faceChecks} ${e.setup.faceChecks === "1" ? "time" : "times"} a day, ${e.setup.faceGap} apart, from ${e.setup.faceFrom} to ${e.setup.faceTo}. If the face does not match, the PIN can be used.`]
         : []),
       ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   What counts as a full day: ${e.setup.fullDay}`] : []),
+      `   Day attendance: ${dayRule(e.setup)}`,
     ]),
     "",
     "1. There is one tab for each event, with one row for each register.",
@@ -392,7 +404,7 @@ function eventInstructions(events) {
     "3. Each register gets a new Register ID (BILL followed by 8 digits). You can edit it if needed. Register IDs must be unique.",
     "   To make one register cover a group of boundaries, give those rows the same Register ID on that tab.",
     "   A Register ID can only be used on one tab, because each tab is an event.",
-    "4. Check-in, Check-out, Face, Sign and Total hours are empty now. They are filled during the event, within the session times shown above each session.",
+    "4. Check-in, Check-out, Face, Sign, Total hours and Day attendance are empty now. They are filled during the event, within the session times shown above each session.",
     "5. Upload the file back to the system to create the registers.",
   ].join("\n");
 }
