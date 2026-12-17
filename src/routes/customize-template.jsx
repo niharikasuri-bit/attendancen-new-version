@@ -569,6 +569,12 @@ export default function CustomizeTemplate() {
   };
   // Levels any picked event uses: the roles shared by all events can come from any of them.
   const allLevels = sameWhere ? sharedLevels : levelOrder([...new Set(picked.flatMap((e) => setupOf(e.name).levels))]);
+  // The boundaries picked, at the most specific level each event goes down to: "Rishi and Tilden Fulani".
+  const pickedPlaces = (() => {
+    const names = [...new Set(picked.flatMap((e) => { const a = setupOf(e.name).areas ?? {}; const deepest = levelsOf(a).at(-1); return deepest ? a[deepest] : []; }))];
+    if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
+    return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  })();
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
   // With one marking window for all events, ask for as many windows as the most sessions any event has.
@@ -614,7 +620,7 @@ export default function CustomizeTemplate() {
   const next = () => {
     if (step === "record") return confirm();
     if (step === "where") {
-      if (sameWhere && sharedLevels.length === BOUNDARY_LEVELS.length && hasGeneratedRegisters()) return setExistsAlertOpen(true);
+      if (hasGeneratedRegisters()) return setExistsAlertOpen(true);
       // Roles can only come from the levels picked, so drop any that no longer fit.
       setSetups((prev) =>
         Object.fromEntries(
@@ -1033,23 +1039,17 @@ export default function CustomizeTemplate() {
         </button>
       </FlowFooter>
       <Dialog open={existsAlertOpen} onOpenChange={setExistsAlertOpen}>
-        <DialogContent className="max-w-[40rem] gap-0 bg-white px-10 pb-8 pt-10 text-center sm:rounded-lg">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-[56rem] gap-0 bg-white px-12 pb-8 pt-10 text-center sm:rounded-lg">
           <svg viewBox="0 0 24 24" className="mx-auto size-14" aria-hidden="true">
             <path d="M12 2.5 22.5 21h-21L12 2.5Z" fill="#B91900" />
             <path d="M12 9v5.5" stroke="white" strokeWidth="2.2" strokeLinecap="square" />
             <path d="M12 17.2v1.4" stroke="white" strokeWidth="2.2" strokeLinecap="square" />
           </svg>
-          <DialogTitle className="mt-4 text-2xl font-bold leading-tight text-heading">Registers already exist for these boundary levels</DialogTitle>
+          <DialogTitle className="mt-4 text-2xl font-bold leading-tight text-heading">Registers already exist for these boundaries</DialogTitle>
           <DialogDescription className="mt-3 text-base leading-relaxed text-foreground">
-            Attendance registers have already been created for the{" "}
-            <strong className="font-semibold">
-              {BOUNDARY_LEVELS.slice(0, -1)
-                .map((l) => l.label)
-                .join(", ")}{" "}
-              and {BOUNDARY_LEVELS[BOUNDARY_LEVELS.length - 1].label}
-            </strong>{" "}
-            boundary levels. To view or edit the existing register, go to <strong className="font-semibold">Manage Attendance Register</strong>. You can also
-            continue to create a new register; it will be generated with a <strong className="font-semibold">new Register ID</strong>.
+            Attendance registers have already been created for <strong className="font-semibold">{pickedPlaces}</strong>. To view or edit the existing
+            register, go to <strong className="font-semibold">Manage Attendance Register</strong>. You can also continue to create a new register; it will be
+            generated with a <strong className="font-semibold">new Register ID</strong>.
           </DialogDescription>
           <div className="mt-6 grid grid-cols-2 gap-3">
             <button
