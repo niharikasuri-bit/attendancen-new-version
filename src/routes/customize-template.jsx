@@ -167,8 +167,7 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
   const listRef = useRef(null);
   useEffect(() => {
     if (!open) return;
-    listRef.current?.scrollIntoView({ block: "nearest" });
-    // Long lists (times) start at the chosen value, or at the working morning.
+    // The list opens downward over the page; the page itself never scrolls. Long lists (times) start at the chosen value, or at the working morning.
     const list = listRef.current?.firstElementChild;
     const start = list?.querySelector('[aria-selected="true"]') ?? list?.querySelector('[data-value="06:00"]');
     const pinned = list?.querySelector(".sticky");
@@ -196,7 +195,7 @@ function Select({ label, placeholder = "Select", options, value, onChange }) {
         {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
       </button>
       {open && (
-        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[140px] pb-28">
+        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[140px]">
           <div role="listbox" aria-label={label} className="pointer-events-auto relative max-h-60 overflow-auto rounded-md border border-border bg-card shadow-lg">
             {options.map((o) => (
               <button
@@ -237,24 +236,8 @@ if (typeof window !== "undefined" && !window.__digitSelectedObserver) {
   document.addEventListener("focusin", track, true);
   window.__digitSelectedObserver = new MutationObserver(() => {
     const menu = document.getElementById("jk-dropdown-unique");
-    const main = document.querySelector("main");
-    // The open list floats over the page: stretch the page under it and scroll it clear of the footer bar.
-    if (!menu && main?.dataset.digitStretched) {
-      main.style.minHeight = "";
-      delete main.dataset.digitStretched;
-    }
-    if (menu && main && !menu.dataset.fitted) {
-      menu.dataset.fitted = "1";
-      // The library places the list after it appears, so measure again until it has settled.
-      const fit = () => {
-        if (!menu.isConnected) return;
-        main.dataset.digitStretched = "1";
-        main.style.minHeight = `${menu.getBoundingClientRect().bottom + 128 - main.getBoundingClientRect().top}px`;
-        menu.style.scrollMarginBottom = "128px";
-        menu.scrollIntoView({ block: "nearest" });
-      };
-      [0, 60, 200].forEach((ms) => setTimeout(fit, ms));
-    }
+    // The open list floats down over the page (and the footer bar); the page itself never scrolls.
+    if (menu) menu.style.zIndex = "40";
     const id = digitOpenId;
     if (!menu || !digitValues.has(id)) return;
     const value = digitValues.get(id);
@@ -298,14 +281,7 @@ export function MultiSelect({ label, placeholder, options, selected, onChange, s
   const toggleOpen = () => setOpen((o) => !o);
   useEffect(() => {
     if (!open) return;
-    // Opens downward. The list floats over the page, so stretch the page under it (rail and background
-    // keep running to the bottom), then scroll so the whole list sits above the footer bar.
-    const main = ref.current?.closest("main");
-    const list = listRef.current;
-    if (main && list) {
-      main.style.minHeight = `${list.getBoundingClientRect().bottom + 112 + 16 - main.getBoundingClientRect().top}px`;
-    }
-    list?.scrollIntoView({ block: "nearest" });
+    // Opens downward and floats over the page (and the footer bar); the page itself never scrolls.
     const onPointer = (e) => !ref.current?.contains(e.target) && setOpen(false);
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", onPointer);
@@ -313,7 +289,6 @@ export function MultiSelect({ label, placeholder, options, selected, onChange, s
     return () => {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
-      if (main) main.style.minHeight = "";
     };
   }, [open]);
   const all = selected.length === options.length && options.length > 0;
@@ -334,7 +309,7 @@ export function MultiSelect({ label, placeholder, options, selected, onChange, s
         {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
       </button>
       {open && (
-        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[240px] scroll-mb-28">
+        <div ref={listRef} className="pointer-events-none absolute z-40 mt-1 w-full min-w-[240px]">
           <div className="pointer-events-auto max-h-72 overflow-auto rounded-md border border-border bg-card shadow-lg">
           {selectAll && options.length > 1 && (
             <button
