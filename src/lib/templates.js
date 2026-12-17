@@ -335,6 +335,15 @@ function areaChain(level, name) {
 
 /** Registers for one event: each boundary at each picked level where a role taking part works. */
 function eventAreas(setup) {
+  // Boundaries picked on the Boundaries step: one register per picked boundary, at the levels whose roles take attendance.
+  const picks = setup.areas && LEVEL_ORDER.filter((l) => (setup.areas[l] ?? []).length);
+  if (picks?.length) {
+    const working = new Set(setup.roleLevels?.length ? setup.roleLevels : picks);
+    const used = picks.filter((l) => working.has(l));
+    return (used.length ? used : picks.slice(-1)).flatMap((level) =>
+      setup.areas[level].map((name) => ({ level, name, path: name, code: boundaryCodeFor(level, name) })),
+    );
+  }
   const levels = LEVEL_ORDER.filter((l) => setup.levels.includes(l));
   const lowest = levels.at(-1);
   const working = new Set(setup.roleLevels ?? levels);
@@ -361,7 +370,8 @@ function eventColumns(event) {
   const { setup } = event;
   return [
     { code: REGISTER_ID, label: "Register ID", width: 22, group: "Register" },
-    { code: BOUNDARY_NAME, label: "Boundary Level", width: 45, group: "Where" },
+    { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 16, group: "Where" },
+    { code: BOUNDARY_NAME, label: "Boundary Name", width: 26, group: "Where" },
     ...setup.sessions.flatMap((x, i) => {
       // A session with check-in off is not recorded, so it has no columns.
       if (x.checkIn === false) return [];
@@ -375,7 +385,6 @@ function eventColumns(event) {
     }),
     ...(setup.sessions.some((x) => x.checkIn !== false && x.checkOut !== false) ? [{ code: TOTAL_HOURS, label: "Total hours", width: 14, group: "Day" }] : []),
     ...(setup.sessions.some((x) => x.checkIn !== false) ? [{ code: DAY_STATUS, label: "Day attendance", note: dayRule(setup), width: 22, group: "Day" }] : []),
-    { code: BOUNDARY_LEVEL, label: "Boundary Level", width: 15, hidden: true },
     { code: BOUNDARY_CODE, label: "Service Boundary Code", width: 30, hidden: true },
     { code: REGISTER_SESSIONS, label: "Sessions", width: 10, hidden: true },
   ];
@@ -439,7 +448,7 @@ function buildEventTemplate(events) {
             const row = columns.map(() => null);
             const put = (code, v) => (row[columns.findIndex((c) => c.code === code)] = v);
             put(REGISTER_ID, ids[next++]);
-            put(BOUNDARY_NAME, a.path);
+            put(BOUNDARY_NAME, a.name);
             put(BOUNDARY_LEVEL, a.level);
             put(BOUNDARY_CODE, a.code);
             put(REGISTER_SESSIONS, e.setup.sessions.length);

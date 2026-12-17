@@ -1014,7 +1014,7 @@ export default function CustomizeTemplate() {
         </button>
       </FlowFooter>
       <Dialog open={existsAlertOpen} onOpenChange={setExistsAlertOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-[56rem] gap-0 bg-white px-12 pb-8 pt-10 text-center sm:rounded-lg">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-[44rem] gap-0 bg-white px-10 pb-8 pt-10 text-center sm:rounded-lg">
           <svg viewBox="0 0 24 24" className="mx-auto size-14" aria-hidden="true">
             <path d="M12 2.5 22.5 21h-21L12 2.5Z" fill="#B91900" />
             <path d="M12 9v5.5" stroke="white" strokeWidth="2.2" strokeLinecap="square" />
@@ -1026,10 +1026,10 @@ export default function CustomizeTemplate() {
             register, go to <strong className="font-semibold">Manage Attendance Register</strong>. You can also continue to create a new register; it will be
             generated with a <strong className="font-semibold">new Register ID</strong>.
           </DialogDescription>
-          <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               onClick={() => navigate("/attendance/registers")}
-              className="rounded-md border border-primary bg-white px-4 py-3 text-base font-medium text-primary transition-colors hover:bg-primary/5"
+              className="h-10 rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/5"
             >
               Go to Manage Attendance Register
             </button>
@@ -1038,7 +1038,7 @@ export default function CustomizeTemplate() {
                 setExistsAlertOpen(false);
                 setStepIndex((i) => i + 1);
               }}
-              className="rounded-md bg-primary px-4 py-3 text-base font-medium text-primary-foreground transition-colors hover:brightness-95"
+              className="h-10 rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:brightness-95"
             >
               Continue Creating New Register
             </button>
