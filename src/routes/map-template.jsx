@@ -367,7 +367,7 @@ export default function MapTemplate() {
                         )}
                         <span className="-my-2 self-stretch border-l border-border py-2 pl-4">
                           <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                            Add in the template only for users who stop early.
+                            Fill this in the template only for users who leave before the event ends.
                           </span>
                         </span>
                       </EventRow>
@@ -381,7 +381,7 @@ export default function MapTemplate() {
                   label="Info"
                   style={{ maxWidth: "none" }}
                   textStyle={{ color: "#363636" }}
-                  text="Nothing to set here. Add a De-enrollment Date in the generated template only for users who stop early. Leave it blank for everyone else."
+                  text="Nothing to set here. In the generated template, add a De-enrollment Date only for users who leave before the event ends. Leave it blank for everyone else."
                 />}
               </>
             )}
