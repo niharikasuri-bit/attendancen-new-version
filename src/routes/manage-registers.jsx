@@ -333,9 +333,9 @@ export default function ManageRegisters() {
                       <Checkbox checked={allPageSelected} indeterminate={pageSelected > 0 && !allPageSelected} />
                     </button>
                   </th>
-                  <th className="min-w-[200px] px-4 py-3">Register ID</th>
+                  <th className="px-4 py-3">Register ID</th>
                   <th className="px-4 py-3">Event</th>
-                  <th className="w-[180px] px-4 py-3">Boundary Level</th>
+                  <th className="px-4 py-3">Boundary Level</th>
                   <th className="px-4 py-3 text-right">Total users</th>
                   <th className="px-4 py-3 text-right">Active users</th>
                   <th className="px-4 py-3">Unmapped users</th>
@@ -379,10 +379,10 @@ export default function ManageRegisters() {
                         </Link>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{r.event || dash}</td>
-                      <td className="max-w-[180px] whitespace-normal break-words px-4 py-3 text-sm text-foreground">{r.boundary}</td>
+                      <td className="max-w-[180px] px-4 py-3 text-sm text-foreground">{r.boundary}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{r.users}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-foreground">{r.active}</td>
-                      <td className="px-4 py-3 text-sm">
+                      <td className="whitespace-nowrap px-4 py-3 text-sm">
                         {(() => {
                           const n = unmappedUsers(r, store.users, store.skippedUsers).length;
                           return n > 0 ? (
@@ -397,7 +397,7 @@ export default function ManageRegisters() {
                           );
                         })()}
                       </td>
-                      <td className="px-4 py-3 text-sm text-foreground">{frequencyLabel(r.frequency)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{frequencyLabel(r.frequency)}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{verificationLabel(r.template) ?? dash}</td>
                       <td className="px-4 py-3 text-sm text-foreground">
                         {r.template
@@ -408,8 +408,8 @@ export default function ManageRegisters() {
                             ))
                           : dash}
                       </td>
-                      <td className="px-4 py-3 text-sm text-foreground">{r.officer || <span className="text-muted-foreground">Not assigned</span>}</td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{r.officer || <span className="text-muted-foreground">Not assigned</span>}</td>
+                      <td className="whitespace-nowrap px-4 py-3">
                         {/* A register is active while it has active users to mark attendance for. */}
                         {r.active > 0 ? (
                           <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">Active</span>
