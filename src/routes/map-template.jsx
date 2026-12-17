@@ -237,6 +237,7 @@ export default function MapTemplate() {
   const [enrollmentDate, setEnrollmentDate] = useState(saved?.enrollmentDate ?? "");
   const [eventDates, setEventDates] = useState(saved?.eventDates ?? {});
   const [eventModes, setEventModes] = useState(saved?.eventModes ?? {});
+  const [teamInfoOpen, setTeamInfoOpen] = useState(true);
   const modeOf = (e) => eventModes[e.name] || SAME_FOR_USERS;
   const oneDate = enrollmentDate || "2026-02-12";
   const dateOf = (e) => eventDates[e.name] || e.from;
@@ -391,26 +392,25 @@ export default function MapTemplate() {
                 <p className="mt-1 text-sm text-muted-foreground">
                   A team code groups users who work together. Give users in the same team the same Team Code on the Frontline Workers tab of the template. You can leave it blank.
                 </p>
-                <p className="mt-5 text-xs font-bold text-foreground" id="team-example">Example</p>
-                <div className="mt-2 overflow-hidden rounded-md border border-border">
-                <table aria-labelledby="team-example" className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-muted text-left text-xs font-bold text-foreground">
-                      <th scope="col" className="px-4 py-2.5">Name</th>
-                      <th scope="col" className="px-4 py-2.5">Team Code</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[["Amina Bello", "1"], ["Musa Ibrahim", "1"], ["Fatima Sani", "2"]].map(([name, code]) => (
-                      <tr key={name} className="border-t border-border">
-                        <td className="px-4 py-2.5 text-foreground">{name}</td>
-                        <td className="px-4 py-2.5 font-semibold text-foreground">{code}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </div>
-                <p className="mt-2 text-xs text-[#505A5F]">Amina and Musa are in team 1. Fatima is in team 2.</p>
+                {teamInfoOpen && (
+                  <div className="relative mt-4">
+                    <AlertCard
+                      variant="default"
+                      label="Info"
+                      style={{ maxWidth: "none" }}
+                      text="Users with the same Team Code are in the same team. For example, give Amina and Musa the code 1 and Fatima the code 2 to make two teams. Add Team Codes on the Frontline Workers tab of the template. You can leave it blank."
+                      textStyle={{ color: "#363636", paddingRight: "2rem" }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTeamInfoOpen(false)}
+                      aria-label="Close info"
+                      className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </>
             )}
             </div>
