@@ -390,19 +390,20 @@ export default function MapTemplate() {
             {step === 2 && (
               <>
                 <h2 className="text-2xl font-bold text-heading">Do these users work in teams?</h2>
-                <div className="mt-4">
+                <p className="mt-1 text-sm text-muted-foreground">
+                  A team code groups users who work together. Users with the same team code are in the same team, for example 1, 2 or 3.
+                </p>
+                <div className="mt-5">
                   <ChoiceRow
                     label="Do these users work in teams?"
-                    options={[{ value: "Yes", label: "Yes" }, { value: "No", label: "No" }]}
+                    options={[
+                      { value: "Yes", label: "Yes", chip: "Add a Team Code column to the Frontline Workers tab of the template." },
+                      { value: "No", label: "No", chip: "Leave the Team Code column out of the template." },
+                    ]}
                     value={teams}
                     onChange={setTeams}
                   />
                 </div>
-                <p className="mt-3 text-sm text-[#505A5F]" aria-live="polite">
-                  {teams === "Yes"
-                    ? "The template will have a Team Code column on the Frontline Workers tab. Give users in the same team the same code, for example 1, 2 or 3."
-                    : "The template will not have a Team Code column."}
-                </p>
               </>
             )}
             </div>
