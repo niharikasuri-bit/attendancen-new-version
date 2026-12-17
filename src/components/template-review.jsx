@@ -27,7 +27,7 @@ export function TemplateReview({ crumb, templateName, workbook, guide, groups, b
     if (!sheet) return null;
     if (sheet.reference) return { tone: "fixed", help: "Reference data from your boundaries." };
     const group = groups.find((g) => g.pattern.test(column.label));
-    const label = group ? group.label : column.label;
+    const label = group ? group.label : column.guideLabel ?? column.label;
     const info = group ?? guide[label] ?? {};
     const required = group?.requiredColumns ? group.requiredColumns.includes(column.label) : !!info.required;
     const tone = group?.tone ? group.tone : locked.includes(label) ? "fixed" : prefilled.includes(label) ? "auto" : required ? "required" : "optional";

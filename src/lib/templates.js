@@ -46,15 +46,17 @@ const USER = {
   event: "HCM_ATTENDANCE_REGISTER_EVENT",
 };
 
-const userColumns = (withTeamCode) => [
+// Like the register template: the register, its event and the boundary come first, then the user.
+// The boundary column is headed with the campaign's boundary levels (e.g. "Ward – Settlement").
+const userColumns = (withTeamCode, boundaryLabel = "Boundary") => [
+  { code: REGISTER_ID, label: "Register ID", width: 22 },
+  { code: USER.event, label: "Event", width: 40 },
+  { code: USER.boundary, label: boundaryLabel, guideLabel: "Boundary", width: 30 },
+  { code: USER.boundaryCode, label: "Boundary Code", width: 64, hidden: true },
   { code: USER.workerId, label: "User ID", width: 30 },
   { code: USER.name, label: "Name", width: 25 },
   { code: USER.username, label: "Username", width: 20 },
   ...USER.roles.map((code, i) => ({ code, label: `User Role ${i + 1}`, width: i === 0 ? 50 : 20 })),
-  { code: USER.boundary, label: "Boundary", width: 25 },
-  { code: USER.boundaryCode, label: "Boundary Code", width: 64, hidden: true },
-  { code: REGISTER_ID, label: "Register ID", width: 64 },
-  { code: USER.event, label: "Event", width: 40 },
   { code: USER.enrollment, label: "Enrollment Date", width: 20 },
   { code: USER.deenrollment, label: "De-enrollment Date", width: 20 },
   ...(withTeamCode ? [{ code: USER.teamCode, label: "Team Code", width: 15 }] : []),
@@ -601,7 +603,7 @@ export function describeColumns(sheet, guide = USER_COLUMN_GUIDE, groups = USER_
       existing.last = index;
       return;
     }
-    const info = group ?? guide[col.label] ?? {};
+    const info = group ?? guide[col.guideLabel ?? col.label] ?? {};
     out.push({
       key: group ? group.label : col.code,
       label: group ? group.label : col.label,
@@ -680,6 +682,9 @@ export function buildUserMappingTemplate() {
   // Users picked on View Register go into the template as they are, each on their type's tab.
   const picked = getState().mappingUsers ?? [];
   const eventRoles = attendeeRoles(registers);
+  // Boundary levels are one answer for all events, so any event's levels head the boundary column.
+  const levels = LEVEL_ORDER.filter((l) => (getState().templateEvents?.[0]?.setup?.levels ?? []).includes(l));
+  const columnsFor = (sheet) => userColumns(sheet.teamCode, levels.length ? levels.join(" – ") : "Boundary");
   // Attendees can only have the roles whose attendance this template takes; markers and approvers keep the full list.
   const rolesFor = (sheet) => (sheet.teamCode ? eventRoles : ROLE_OPTIONS);
   const sampleRoles = (sheet) => (sheet.teamCode && eventRoles !== ROLE_OPTIONS ? eventRoles : sheet.roles);
@@ -692,6 +697,9 @@ export function buildUserMappingTemplate() {
         .filter((u) => `${u.type}s` === sheet.name)
         .forEach((u) =>
           rowRegs.push(reg) && rows.push([
+            reg?.name ?? null,
+            eventCell(reg),
+            ...(grouped(reg) ? [null, null] : [reg?.boundaryName ?? null, reg?.boundaryCode ?? null]),
             u.workerId,
             u.name,
             u.username,
@@ -700,16 +708,13 @@ export function buildUserMappingTemplate() {
             null,
             null,
             null,
-            ...(grouped(reg) ? [null, null] : [reg?.boundaryName ?? null, reg?.boundaryCode ?? null]),
-            reg?.name ?? null,
-            eventCell(reg),
             enrollmentCellFor(reg),
             deenrollmentCell,
             ...(sheet.teamCode ? [null] : []),
             crypto.randomUUID(),
           ]),
         );
-      return { name: sheet.name, columns: userColumns(sheet.teamCode), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs), ...dateLists(rowRegs)] };
+      return { name: sheet.name, columns: columnsFor(sheet), rows, lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs), ...dateLists(rowRegs)] };
     }
     const rowRegs = [];
     registers.forEach((reg, ri) => {
@@ -718,6 +723,9 @@ export function buildUserMappingTemplate() {
         const name = SAMPLE_NAMES[n % SAMPLE_NAMES.length] ?? "User";
         const sample = SAMPLE_VILLAGES[ri % SAMPLE_VILLAGES.length];
         rows.push([
+          reg.name,
+          eventCell(reg),
+          ...boundaryCells(reg, sample),
           `WR-demo-${367900 + n}`,
           name,
           `${name}${Math.floor(n / SAMPLE_NAMES.length) + 1}`,
@@ -726,9 +734,6 @@ export function buildUserMappingTemplate() {
           null,
           null,
           null,
-          ...boundaryCells(reg, sample),
-          reg.name,
-          eventCell(reg),
           enrollmentCellFor(reg),
           deenrollmentCell,
           ...(sheet.teamCode ? [(i % 3) + 1] : []),
@@ -738,7 +743,7 @@ export function buildUserMappingTemplate() {
     });
     return {
       name: sheet.name,
-      columns: userColumns(sheet.teamCode),
+      columns: columnsFor(sheet),
       rows,
       lists: [{ columns: USER.roles, options: rolesFor(sheet) }, ...boundaryLists(rowRegs), ...dateLists(rowRegs)],
     };
