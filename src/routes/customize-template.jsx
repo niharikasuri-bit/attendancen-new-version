@@ -388,7 +388,7 @@ export function EventTable({ columns, groups, template, children }) {
   return (
     <div className="mt-5 rounded-md border border-border">
       {groups && (
-        <div className="grid gap-x-4 rounded-t-md bg-muted px-4 pt-2.5 text-xs font-bold text-foreground" style={{ gridTemplateColumns: template }}>
+        <div className="grid gap-x-4 rounded-t-md bg-muted px-4 pt-2.5 text-sm font-bold text-heading" style={{ gridTemplateColumns: template }}>
           {groups.map((g, i) => (
             <span key={i} style={{ gridColumn: `span ${g.span ?? 1}` }} className={g.label ? "border-b border-[#B1B4B6] pb-1" : ""}>
               {g.label}
@@ -396,7 +396,7 @@ export function EventTable({ columns, groups, template, children }) {
           ))}
         </div>
       )}
-      <div className={`grid gap-4 bg-muted px-4 py-2.5 text-xs font-bold text-foreground ${groups ? "" : "rounded-t-md"}`} style={{ gridTemplateColumns: template }}>
+      <div className={`grid gap-4 bg-muted px-4 py-2.5 text-sm font-bold text-heading ${groups ? "" : "rounded-t-md"}`} style={{ gridTemplateColumns: template }}>
         {columns.map((c, i) => (
           <span key={i}>{c}</span>
         ))}
@@ -717,7 +717,7 @@ export default function CustomizeTemplate() {
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   {/* One column per boundary level, divided by lines; each a dropdown of the boundaries at that level. */}
                   <div className="mt-5 rounded-md border border-border">
-                    <div className="grid rounded-t-md bg-muted text-xs font-bold text-foreground" style={{ gridTemplateColumns: WHERE_COLS }}>
+                    <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: WHERE_COLS }}>
                       <span className="px-4 py-2.5">Event</span>
                       {AREA_LEVELS.map((l) => (
                         <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
@@ -821,7 +821,7 @@ export default function CustomizeTemplate() {
                   {/* Same look as the check-in / check-out table: full width, every title on one line. */}
                   <div className="mt-5 overflow-x-auto rounded-md border border-border">
                     <table className="w-full border-collapse text-left">
-                      <thead className="bg-muted text-xs font-bold tracking-tight text-foreground">
+                      <thead className="bg-muted text-sm font-bold tracking-tight text-heading">
                         <tr>
                           {[
                             "Event",
@@ -947,7 +947,7 @@ export default function CustomizeTemplate() {
                       const outBlock = "grid grid-cols-[120px_250px] items-center gap-x-3 gap-y-1 border-l border-border py-2.5 pl-6";
                       return (
                         <div className="mt-5 rounded-md border border-border">
-                          <div className="grid items-stretch gap-x-6 rounded-t-md bg-muted px-4 text-xs font-bold text-foreground" style={{ gridTemplateColumns: cols }}>
+                          <div className="grid items-stretch gap-x-6 rounded-t-md bg-muted px-4 text-sm font-bold text-heading" style={{ gridTemplateColumns: cols }}>
                             <span className="self-center">Event</span>
                             {twice && <span className="self-center">Session</span>}
                             <div className={`${inBlock} content-center`}>
