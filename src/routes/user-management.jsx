@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, CircleAlert, Download, FileSpreadsheet, Plus, Search, Trash2, Upload, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Download, FileSpreadsheet, Plus, Search, Trash2, Upload, Users } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { useOverlayLoader } from "@/components/loader";
@@ -12,7 +12,25 @@ const outlineButton =
   "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const solidButton =
   "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
-const fieldClass = "mt-1 h-10 w-full rounded-md border border-[#505A5F] bg-white px-3 text-sm text-foreground";
+// Same field look as the Manage Attendance Register filters.
+const fieldClass =
+  "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary";
+
+/** Native select with the chevron drawn inside the field, as on Manage Attendance Register. */
+function Dropdown({ className = "", disabled, children, ...rest }) {
+  return (
+    <div className="relative">
+      <select
+        {...rest}
+        disabled={disabled}
+        className={`${fieldClass} appearance-none pr-9 ${disabled ? "cursor-not-allowed border-[#D6D5D4] bg-[#F3F3F3] text-[#505A5F]" : ""} ${className}`}
+      >
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 mt-0.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+    </div>
+  );
+}
 const th = "px-4 py-3 text-xs font-bold text-heading";
 const td = "px-4 py-3 text-sm text-foreground";
 const PAGE_SIZE = 10;
@@ -38,14 +56,16 @@ function Labelled({ id, label, required, error, children }) {
 
 /** The two ways to add users, at the top of User Management. */
 function AddButtons() {
+  const navigate = useNavigate();
+  const withLoader = useOverlayLoader();
   return (
     <div className="flex flex-wrap gap-3">
       <Link to="/users/upload" className={outlineButton}>
         <Upload className="size-4" aria-hidden="true" /> Bulk Upload Users
       </Link>
-      <Link to="/users/new" className={solidButton}>
+      <button type="button" onClick={() => withLoader("Redirecting to HRMS…", () => navigate("/users/new"), 1500)} className={solidButton}>
         <Plus className="size-4" aria-hidden="true" /> Add User Manually
-      </Link>
+      </button>
     </div>
   );
 }
@@ -117,33 +137,33 @@ export function UserManagement() {
               <label htmlFor={ids.role} className="text-sm font-medium text-foreground">
                 Role
               </label>
-              <select id={ids.role} value={role} onChange={set(setRole)} className={fieldClass}>
+              <Dropdown id={ids.role} value={role} onChange={set(setRole)} >
                 <option value="">All roles</option>
                 {HRMS_ROLES.map((r) => (
                   <option key={r.name}>{r.name}</option>
                 ))}
-              </select>
+              </Dropdown>
             </div>
             <div className="w-44">
               <label htmlFor={ids.level} className="text-sm font-medium text-foreground">
                 Boundary level
               </label>
-              <select id={ids.level} value={level} onChange={set(setLevel)} className={fieldClass}>
+              <Dropdown id={ids.level} value={level} onChange={set(setLevel)} >
                 <option value="">All levels</option>
                 {Object.keys(BOUNDARIES_BY_LEVEL).map((l) => (
                   <option key={l}>{l}</option>
                 ))}
-              </select>
+              </Dropdown>
             </div>
             <div className="w-40">
               <label htmlFor={ids.status} className="text-sm font-medium text-foreground">
                 Status
               </label>
-              <select id={ids.status} value={status} onChange={set(setStatus)} className={fieldClass}>
+              <Dropdown id={ids.status} value={status} onChange={set(setStatus)} >
                 <option value="">All statuses</option>
                 <option>Active</option>
                 <option>Inactive</option>
-              </select>
+              </Dropdown>
             </div>
             <button
               type="button"
@@ -278,12 +298,12 @@ export function AddUser() {
                 <input id="au-mobile" inputMode="numeric" value={form.mobile} onChange={set("mobile")} placeholder="08012345678" className={fieldClass} {...err("mobile")} />
               </Labelled>
               <Labelled id="au-gender" label="Gender">
-                <select id="au-gender" value={form.gender} onChange={set("gender")} className={fieldClass}>
+                <Dropdown id="au-gender" value={form.gender} onChange={set("gender")} >
                   <option value="">Select</option>
                   {GENDERS.map((g) => (
                     <option key={g}>{g}</option>
                   ))}
-                </select>
+                </Dropdown>
               </Labelled>
             </div>
           </section>
@@ -293,20 +313,20 @@ export function AddUser() {
             </h2>
             <div className="grid gap-4 md:grid-cols-3">
               <Labelled id="au-role" label="Role" required error={errors.role}>
-                <select id="au-role" value={form.role} onChange={set("role")} className={fieldClass} {...err("role")}>
+                <Dropdown id="au-role" value={form.role} onChange={set("role")}  {...err("role")}>
                   <option value="">Select</option>
                   {HRMS_ROLES.map((r) => (
                     <option key={r.name}>{r.name}</option>
                   ))}
-                </select>
+                </Dropdown>
               </Labelled>
               <Labelled id="au-boundary" label={level ? `Boundary (${level})` : "Boundary"} required error={errors.boundary}>
-                <select id="au-boundary" value={form.boundary} onChange={set("boundary")} disabled={!level} className={`${fieldClass} disabled:cursor-not-allowed disabled:border-[#D6D5D4] disabled:bg-[#F3F3F3] disabled:text-[#505A5F]`} {...err("boundary")}>
+                <Dropdown id="au-boundary" value={form.boundary} onChange={set("boundary")} disabled={!level} {...err("boundary")}>
                   <option value="">{level ? "Select" : "Select a role first"}</option>
                   {(BOUNDARIES_BY_LEVEL[level] ?? []).map((b) => (
                     <option key={b.name}>{b.name}</option>
                   ))}
-                </select>
+                </Dropdown>
               </Labelled>
             </div>
           </section>
@@ -385,26 +405,17 @@ export function BulkUploadUsers() {
   return (
     <AppShell>
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
-        <Breadcrumb items={[{ label: "Home", to: "/campaign" }, { label: "User Management", to: "/users" }, { label: "Bulk Upload Users" }]} />
-        <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">Bulk Upload Users</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Add many users at once: download the template, fill in one user per row, then upload it.</p>
-
-        <section aria-labelledby="bu-download" className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-6">
-          <div>
-            <h2 id="bu-download" className="text-lg font-bold text-heading">
-              1. Download the template
-            </h2>
-            <p className="mt-1 text-sm text-[#363636]">Columns: {UPLOAD_COLUMNS.join(", ")}. The first row shows an example.</p>
+        <Breadcrumb items={[{ label: "Home", to: "/campaign" }, { label: "User Management", to: "/users" }, { label: "Bulk Upload User Data" }]} />
+        <section aria-labelledby="bu-title" className="mt-3 rounded-lg border border-border bg-card p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <h1 id="bu-title" className="font-condensed text-3xl font-bold text-heading">
+              Bulk Upload User Data
+            </h1>
+            <button type="button" onClick={download} className={outlineButton}>
+              <Download className="size-4" aria-hidden="true" /> Download Template
+            </button>
           </div>
-          <button type="button" onClick={download} className={outlineButton}>
-            <Download className="size-4" aria-hidden="true" /> Download Template
-          </button>
-        </section>
-
-        <section aria-labelledby="bu-upload" className="mt-4 rounded-lg border border-border bg-card p-6">
-          <h2 id="bu-upload" className="text-lg font-bold text-heading">
-            2. Upload the filled template
-          </h2>
+          <p className="mt-2 text-sm text-[#505A5F]">Please populate the downloaded template with user data and upload the Excel sheet.</p>
           {!file ? (
             <div
               onDragOver={(e) => {
@@ -417,17 +428,18 @@ export function BulkUploadUsers() {
                 setDragging(false);
                 pick(e.dataTransfer.files?.[0]);
               }}
-              className={`mt-4 grid justify-items-center gap-2 rounded-md border-2 border-dashed px-4 py-10 text-center ${dragging ? "border-primary bg-[#FBEEE8]" : "border-[#B1B4B6] bg-[#FAFAFA]"}`}
+              className={`mt-5 grid justify-items-center gap-3 rounded-md border border-dashed px-4 py-8 text-center ${dragging ? "border-primary bg-[#FBEEE8]" : "border-[#B1B4B6] bg-[#FAFAFA]"}`}
             >
-              <Upload className="size-8 text-primary" aria-hidden="true" />
-              <p className="text-sm text-foreground">Drag and drop your file here, or</p>
-              <button type="button" onClick={() => input.current?.click()} className={outlineButton}>
-                Browse Files
-              </button>
-              <p className="text-xs text-muted-foreground">Excel file (.xlsx) only</p>
+              <Upload className="size-9 text-[#9E9E9E]" strokeWidth={2.5} aria-hidden="true" />
+              <p className="text-sm text-[#505A5F]">
+                Drag and drop your filled excel sheet or{" "}
+                <button type="button" onClick={() => input.current?.click()} className="font-medium text-primary underline">
+                  browse in my files
+                </button>
+              </p>
             </div>
           ) : (
-            <div className="mt-4 grid gap-3">
+            <div className="mt-5 grid gap-3">
               <div className="flex items-center gap-3 rounded-md border border-border px-4 py-3">
                 <FileSpreadsheet className="size-6 text-[#00703C]" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{file.name}</span>
@@ -453,10 +465,10 @@ export function BulkUploadUsers() {
       </main>
       <FlowFooter>
         <Link to="/users" className={backButtonClass}>
-          <ChevronLeft className="size-4" aria-hidden="true" /> Back
+          <ArrowLeft className="size-4" aria-hidden="true" /> Back
         </Link>
-        <button type="button" disabled={!check?.users} onClick={submit} className={primaryButtonClass}>
-          Upload Users
+        <button type="button" disabled={!check?.users} onClick={submit} className={`${primaryButtonClass} inline-flex items-center gap-1.5`}>
+          Next <ArrowRight className="size-4" aria-hidden="true" />
         </button>
       </FlowFooter>
     </AppShell>

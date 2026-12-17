@@ -5,7 +5,7 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { AREA_LEVELS, areaOpen, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { attendanceActions, getState } from "@/lib/attendance-store";
+import { attendanceActions, getRegisters, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { hasGeneratedRegisters } from "./attendance-home";
 import { AlertCard, Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
@@ -545,8 +545,21 @@ export default function CustomizeTemplate() {
   // Levels any picked event uses: the roles shared by all events can come from any of them.
   const allLevels = sameWhere ? sharedLevels : levelOrder([...new Set(picked.flatMap((e) => setupOf(e.name).levels))]);
   // The boundaries picked, at the most specific level each event goes down to: "Rishi and Tilden Fulani".
+  const deepestPicks = () =>
+    picked.flatMap((e) => {
+      const a = setupOf(e.name).areas ?? {};
+      const deepest = levelsOf(a).at(-1);
+      return deepest ? a[deepest].map((name) => ({ level: deepest, name })) : [];
+    });
+  // The "registers already exist" popup shows only when every boundary picked (level and name) already has a register.
+  const allPicksHaveRegisters = () => {
+    if (!hasGeneratedRegisters()) return false;
+    const have = new Set(getRegisters(getState()).map((r) => `${r.boundary}|${r.boundaryName}`));
+    const picks = deepestPicks();
+    return picks.length > 0 && picks.every((p) => have.has(`${p.level}|${p.name}`));
+  };
   const pickedPlaces = (() => {
-    const names = [...new Set(picked.flatMap((e) => { const a = setupOf(e.name).areas ?? {}; const deepest = levelsOf(a).at(-1); return deepest ? a[deepest] : []; }))];
+    const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
     return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
   })();
@@ -595,7 +608,7 @@ export default function CustomizeTemplate() {
   const next = () => {
     if (step === "record") return confirm();
     if (step === "where") {
-      if (hasGeneratedRegisters()) return setExistsAlertOpen(true);
+      if (allPicksHaveRegisters()) return setExistsAlertOpen(true);
       // Roles can only come from the levels picked, so drop any that no longer fit.
       setSetups((prev) =>
         Object.fromEntries(
@@ -1014,19 +1027,19 @@ export default function CustomizeTemplate() {
         </button>
       </FlowFooter>
       <Dialog open={existsAlertOpen} onOpenChange={setExistsAlertOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-[44rem] gap-0 bg-white px-10 pb-8 pt-10 text-center sm:rounded-lg">
-          <svg viewBox="0 0 24 24" className="mx-auto size-14" aria-hidden="true">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-[40rem] gap-0 bg-white p-6 text-center sm:rounded-lg">
+          <svg viewBox="0 0 24 24" className="mx-auto size-12" aria-hidden="true">
             <path d="M12 2.5 22.5 21h-21L12 2.5Z" fill="#B91900" />
             <path d="M12 9v5.5" stroke="white" strokeWidth="2.2" strokeLinecap="square" />
             <path d="M12 17.2v1.4" stroke="white" strokeWidth="2.2" strokeLinecap="square" />
           </svg>
-          <DialogTitle className="mt-4 text-2xl font-bold leading-tight text-heading">Registers already exist for these boundaries</DialogTitle>
-          <DialogDescription className="mt-3 text-base leading-relaxed text-foreground">
+          <DialogTitle className="mt-3 text-2xl font-bold leading-tight text-heading">Registers already exist for these boundaries</DialogTitle>
+          <DialogDescription className="mt-2 text-base leading-relaxed text-foreground">
             Attendance registers have already been created for <strong className="font-semibold">{pickedPlaces}</strong>. To view or edit the existing
             register, go to <strong className="font-semibold">Manage Attendance Register</strong>. You can also continue to create a new register; it will be
             generated with a <strong className="font-semibold">new Register ID</strong>.
           </DialogDescription>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
             <button
               onClick={() => navigate("/attendance/registers")}
               className="h-10 rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/5"

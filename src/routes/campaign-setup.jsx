@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useOverlayLoader } from "@/components/loader";
 import { ClipboardList, CloudUpload, Fingerprint, Inbox, ListChecks, MapPinned, PackagePlus, Pencil, Wallet } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { hasGeneratedRegisters } from "./attendance-home";
@@ -88,7 +87,6 @@ const SETUP_TABS = [
 /** Attendance | Payments, as the tabs on the Studio Published Service page. */
 function SetupTabs() {
   const navigate = useNavigate();
-  const withLoader = useOverlayLoader();
   const [tab, setTab] = useState("attendance");
   // First time: Setup Attendance. Once registers exist: Manage Attendance Register.
   const returning = hasGeneratedRegisters();
@@ -138,7 +136,7 @@ function SetupTabs() {
             <div className="flex flex-wrap gap-4 border-t border-border px-6 py-4">
               <button
                 type="button"
-                onClick={() => withLoader("Redirecting to HRMS…", () => navigate("/users"), 1500)}
+                onClick={() => navigate("/users")}
                 className="min-w-[190px] whitespace-nowrap rounded-sm border border-primary bg-card px-4 py-2 text-center text-xs font-medium text-primary hover:border-[#A33E0B] hover:bg-[#FBEEE8] hover:text-[#A33E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Add User to Register
