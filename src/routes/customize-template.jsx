@@ -723,7 +723,7 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">When do check-in and check-out happen?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Set the check-in time and who records check-out for each session.</p>
-                  <AlertCard className="mt-4" variant="default" label="Info" text="Once check-in closes, attendance can no longer be marked for that session." textStyle={{ color: "#363636" }} />
+                  <AlertCard className="mt-4" variant="default" label="Info" text="Attendance can be marked only while the check-in window is open. Once the window closes, attendance can no longer be marked for that session." textStyle={{ color: "#363636" }} />
                   {!single && sameFreq && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
