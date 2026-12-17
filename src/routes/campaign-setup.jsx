@@ -13,16 +13,16 @@ const TASKS = [
     title: "Select your Boundaries for the campaign",
     description:
       "Select the boundaries where you want to run the campaign. The areas you choose will determine where facilities and resources are allocated and how the campaign activities are planned.",
-    action: "Select Boundaries",
+    action: "Edit Boundaries",
   },
-  { icon: PackagePlus, title: "Define your Delivery Strategy", description: DELIVERY_COPY, action: "Start Planning Deliveries" },
+  { icon: PackagePlus, title: "Define your Delivery Strategy", description: DELIVERY_COPY, action: "Edit Delivery Strategy" },
   {
     icon: ClipboardList,
     title: "Setup your mobile app",
     description: "Configure your mobile app to fit campaign needs. Create and manage forms, customize the interface, choose features and adjust key settings.",
-    action: "Setup your App",
+    action: "Edit App",
   },
-  { icon: CloudUpload, title: "Upload Data", description: DELIVERY_COPY, action: "Upload Data" },
+  { icon: CloudUpload, title: "Upload Data", description: DELIVERY_COPY, action: "Edit Data" },
   {
     icon: Fingerprint,
     title: "Configure Attendance",
@@ -30,7 +30,7 @@ const TASKS = [
     action: "Setup Attendance Register",
     to: "/attendance",
   },
-  { icon: ListChecks, title: "Define Checklists", description: DELIVERY_COPY, action: "Define Checklists", disabled: true },
+  { icon: ListChecks, title: "Define Checklists", description: DELIVERY_COPY, action: "Edit Checklists" },
 ];
 
 /** Grey uppercase label with a rule running to the right. */
@@ -48,7 +48,11 @@ function TaskList({ tasks }) {
     <div className="space-y-3">
       {tasks.map((task) => {
         const buttonClass = `w-[190px] shrink-0 rounded-sm px-4 py-2 text-center text-xs font-medium transition-colors ${
-          task.disabled ? "cursor-not-allowed bg-muted text-muted-foreground" : "bg-primary text-primary-foreground hover:brightness-95"
+          task.disabled
+            ? "cursor-not-allowed border border-border bg-muted text-muted-foreground"
+            : task.action.startsWith("Edit ")
+              ? "border border-primary bg-card text-primary hover:bg-primary/5"
+              : "border border-primary bg-primary text-primary-foreground hover:brightness-95"
         }`;
         return (
           <section key={task.title} className={`rounded-sm border border-border bg-card px-5 py-4 ${task.disabled ? "opacity-70" : ""}`}>
