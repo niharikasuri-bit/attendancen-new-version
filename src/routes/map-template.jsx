@@ -6,6 +6,7 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
 import { AlertCard } from "@egovernments/digit-ui-components";
+import { InfoTooltip } from "@/components/info-tooltip";
 import { DigitSelect, EventRow, EventTable, MultiSelect, Stepper, req } from "./customize-template";
 
 // Steps: 0 registers, 1 dates (enrollment set here, de-enrollment explained), 2 team code.
@@ -21,7 +22,7 @@ const PER_EVENT = "Different date for each event";
 // For each event: everyone starts on one date, or each user's date is entered in the template.
 const SAME_FOR_USERS = "Same date for all users";
 const PER_USER = "Different date for each user";
-const DATE_TABLE = "200px 240px 220px minmax(0,1fr)";
+const DATE_TABLE = "minmax(180px,1fr) minmax(240px,1fr) minmax(200px,1fr) minmax(200px,1fr)";
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -355,15 +356,18 @@ export default function MapTemplate() {
                             )}
                           </div>
                         ) : (
-                          <span className="self-center">
-                            <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                              Set an enrollment date for every user on each tab of the generated template: Frontline Workers, Attendance Markers and Attendance Approvers.
+                          <span className="flex items-center gap-1.5 self-center">
+                            <span className="inline-block whitespace-nowrap rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
+                              Set on every tab of the template
                             </span>
+                            <InfoTooltip label={`Where to set enrollment dates for ${e.name}`}>
+                              Add a date for each user on the Frontline Workers, Attendance Markers and Attendance Approvers tabs.
+                            </InfoTooltip>
                           </span>
                         )}
                         <span className="self-center">
-                          <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                            Add in the template only for users who stop early.
+                          <span className="inline-block whitespace-nowrap rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
+                            Set in the template · optional
                           </span>
                         </span>
                       </EventRow>
