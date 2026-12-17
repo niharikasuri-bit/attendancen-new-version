@@ -53,7 +53,7 @@ const MICROPLAN_ROLES = [
 /** One screen per step; every screen covers all events at once. */
 const STEPS = [
   { id: "events", label: "Events" },
-  { id: "where", label: "Boundary Level" },
+  { id: "where", label: "Boundaries" },
   { id: "who", label: "Roles" },
   { id: "marking", label: "Verification" },
   { id: "sessions", label: "Frequency" },
@@ -96,7 +96,7 @@ const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r
 
 /** "Same for all events" checkboxes, ticked by default, like "same as current address" on forms. */
 const SAME_LABEL = {
-  where: "Use the same boundary levels for all events",
+  where: "Use the same boundaries for all events",
   who: "Use the same roles for all events",
   marking: "Use the same verification for all events",
   sessions: "Use the same frequency for all events",
@@ -717,7 +717,7 @@ export default function CustomizeTemplate() {
               {step === "where" && (
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
                   {/* One column per boundary level, divided by lines; each a dropdown of the boundaries at that level. */}
                   <div className="mt-5 rounded-md border border-border">
