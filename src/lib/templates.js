@@ -43,6 +43,7 @@ const USER = {
   enrollment: "HCM_ATTENDANCE_ATTENDEE_ENROLLMENT_DATE",
   deenrollment: "HCM_ATTENDANCE_ATTENDEE_DEENROLLMENT_DATE",
   teamCode: "HCM_ATTENDANCE_ATTENDEE_TEAM_CODE",
+  event: "HCM_ATTENDANCE_REGISTER_EVENT",
 };
 
 const userColumns = (withTeamCode) => [
@@ -53,6 +54,7 @@ const userColumns = (withTeamCode) => [
   { code: USER.boundary, label: "Boundary", width: 25 },
   { code: USER.boundaryCode, label: "Boundary Code", width: 64, hidden: true },
   { code: REGISTER_ID, label: "Register ID", width: 64 },
+  { code: USER.event, label: "Event", width: 40 },
   { code: USER.enrollment, label: "Enrollment Date", width: 20 },
   { code: USER.deenrollment, label: "De-enrollment Date", width: 20 },
   ...(withTeamCode ? [{ code: USER.teamCode, label: "Team Code", width: 15 }] : []),
@@ -565,7 +567,8 @@ export const USER_COLUMN_GUIDE = {
   Username: { required: false, help: "Mobile app login." },
   Boundary: { required: true, help: "Where the user works. Pre-filled, or pick one from the list when the register covers a group of boundaries." },
   "Register ID": { required: true, help: "Must match one of your selected registers." },
-  "Enrollment Date": { required: true, help: "Date the user joins (dd/mm/yyyy). Pre-filled from your choice; change it for users who start later. Only dates within the event are accepted." },
+  Event: { required: false, help: "The register's event and when it runs. Filled in for you; don't change it." },
+  "Enrollment Date": { required: true, help: "Date the user joins (dd/mm/yyyy). Pre-filled from your choice; change it for users who start later. It must fall within the event dates shown in the Event column." },
   "De-enrollment Date": { required: false, help: "Date the user leaves. Blank if none." },
   "Team Code": { required: false, help: "Optional. Users with the same code are in the same team." },
 };
@@ -667,6 +670,11 @@ export function buildUserMappingTemplate() {
       options: groupOf(reg),
       rows: rowRegs.flatMap((r, i) => (r === reg ? [i] : [])),
     }));
+  // Read-only: the register's event and its dates, greyed out so nobody edits it (the upload ignores it).
+  const eventCell = (reg) =>
+    reg?.event
+      ? { value: reg.eventFrom && reg.eventTo ? `${reg.event} (${fmtDay(reg.eventFrom)} to ${fmtDay(reg.eventTo)})` : reg.event, backgroundColor: "#EEEEEE" }
+      : null;
   const deenrollmentCell = options?.deenrollment === SAME_DATE && options.deenrollmentDate ? dateCell(options.deenrollmentDate) : null;
   let n = 0;
   // Users picked on View Register go into the template as they are, each on their type's tab.
@@ -694,6 +702,7 @@ export function buildUserMappingTemplate() {
             null,
             ...(grouped(reg) ? [null, null] : [reg?.boundaryName ?? null, reg?.boundaryCode ?? null]),
             reg?.name ?? null,
+            eventCell(reg),
             enrollmentCellFor(reg),
             deenrollmentCell,
             ...(sheet.teamCode ? [null] : []),
@@ -719,6 +728,7 @@ export function buildUserMappingTemplate() {
           null,
           ...boundaryCells(reg, sample),
           reg.name,
+          eventCell(reg),
           enrollmentCellFor(reg),
           deenrollmentCell,
           ...(sheet.teamCode ? [(i % 3) + 1] : []),
