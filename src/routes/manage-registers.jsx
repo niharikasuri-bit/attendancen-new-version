@@ -385,7 +385,7 @@ export default function ManageRegisters() {
                               to={`/attendance/registers/${r.id}?from=manage#unmapped`}
                               className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900 underline-offset-2 hover:underline"
                             >
-                              {n} unmapped
+                              {n} {n === 1 ? "role" : "roles"}
                             </Link>
                           ) : (
                             <span className="text-muted-foreground">None</span>
