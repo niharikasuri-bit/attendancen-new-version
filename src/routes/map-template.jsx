@@ -396,6 +396,7 @@ export default function MapTemplate() {
                 <div className="mt-5">
                   <ChoiceRow
                     label="Do these users work in teams?"
+                    stacked
                     options={[
                       { value: "Yes", label: "Yes", chip: "The template will have a Team Code column on the Frontline Workers tab." },
                       { value: "No", label: "No", chip: "The template will not have a Team Code column." },

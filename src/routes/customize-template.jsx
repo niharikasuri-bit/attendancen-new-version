@@ -370,10 +370,10 @@ function Field({ label, required, tip, children }) {
   );
 }
 
-export function ChoiceRow({ options, value, onChange, label }) {
+export function ChoiceRow({ options, value, onChange, label, stacked = false }) {
   const chips = options.some((o) => o.chip);
   return (
-    <div role="radiogroup" aria-label={label} className={chips ? "grid max-w-[640px] grid-cols-2 gap-3" : "flex flex-wrap gap-2"}>
+    <div role="radiogroup" aria-label={label} className={stacked ? "grid grid-cols-1 gap-3" : chips ? "grid max-w-[640px] grid-cols-2 gap-3" : "flex flex-wrap gap-2"}>
       {options.map((o) => (
         <button
           key={String(o.value)}
