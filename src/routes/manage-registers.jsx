@@ -32,14 +32,19 @@ const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 const frequencyLabel = (f) => (f === "Once" || f === "Twice" ? `${f} a day` : f);
 // What the customized template set for a register's event. Registers from older files have none.
 const verificationLabel = (t) => (!t ? null : [t.face && "Face check", t.sign && "Signature"].filter(Boolean).join(", ") || "None");
+// Per session: check-in window on one line, check-out (who records it, or none) wrapped below it.
+const checkOutText = (x) =>
+  !x.checkOut ? "No check-out" : x.recorder === "No one" ? `Check-out: auto at ${x.closes || "?"}` : x.recorder ? `Check-out: by ${x.recorder}` : "Check-out";
 const sessionLines = (t) =>
   !t
     ? []
-    : t.sessions.map((x, i) => {
+    : t.sessions.flatMap((x, i) => {
         const name = t.sessions.length > 1 ? `${i + 1}. ` : "";
-        if (!x.checkIn) return { text: `${name}Not recorded`, off: true };
-        // What is recorded and when check-in is open; who records check-out stays in the template.
-        return { text: `${name}${x.checkOut ? "Check-in and check-out" : "Check-in only"}, ${x.opens || "?"}–${x.closes || "?"}` };
+        if (!x.checkIn) return [{ text: `${name}Not recorded`, off: true }];
+        return [
+          { text: `${name}Check-in: ${x.opens || "?"} to ${x.closes || "?"}` },
+          { text: checkOutText(x), sub: true, indent: !!name, off: !x.checkOut },
+        ];
       });
 const dash = <span className="text-muted-foreground">Not set</span>;
 
@@ -397,7 +402,7 @@ export default function ManageRegisters() {
                       <td className="px-4 py-3 text-sm text-foreground">
                         {r.template
                           ? sessionLines(r.template).map((l, i) => (
-                              <span key={i} className={`block whitespace-nowrap ${l.off ? "text-muted-foreground" : ""}`}>
+                              <span key={i} className={`block whitespace-nowrap ${l.indent ? "pl-4" : ""} ${!l.sub && i > 0 ? "mt-1" : ""} ${l.off ? "text-muted-foreground" : ""}`}>
                                 {l.text}
                               </span>
                             ))
