@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { AREA_LEVELS, areaOpen, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
@@ -250,14 +250,14 @@ if (typeof window !== "undefined" && !window.__digitSelectedObserver) {
 }
 
 /** DIGIT dropdown for one choice from a list of plain strings. */
-export function DigitSelect({ label, options, value, onChange, width }) {
+export function DigitSelect({ label, options, value, onChange, width, invalid = false }) {
   // Options are plain strings, or { name, description } to show a second line in the list.
   const items = options.map((o) => (typeof o === "string" ? { code: o, name: o } : { code: o.name, ...o }));
   const described = items.some((o) => o.description);
   const inputId = label.replace(/\W+/g, "-");
   digitValues.set(inputId, value);
   return (
-    <div style={{ width }} aria-label={label} role="group">
+    <div style={{ width }} aria-label={label} role="group" className={invalid ? "[&_.digit-dropdown-select]:!border-[#B91900]" : undefined}>
       <DigitDropdown
         option={items}
         optionKey="name"
@@ -992,7 +992,12 @@ export default function CustomizeTemplate() {
                                     {w.checkIn ? (
                                       <>
                                         <DigitSelect label={`Check-in opens ${at}`} options={TIMES} value={w.opens} onChange={(opens) => setWindow(i, { opens })} />
-                                        <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} />
+                                        <DigitSelect label={`Check-in closes ${at}`} options={TIMES} value={w.closes} onChange={(closes) => setWindow(i, { closes })} invalid={closesEarly(w)} />
+                                        {closesEarly(w) && (
+                                          <p role="alert" className="col-span-2 col-start-2 flex items-center gap-1 text-xs text-[#B91900]">
+                                            <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" /> Check-in must close after it opens.
+                                          </p>
+                                        )}
                                       </>
                                     ) : (
                                       <NotRecorded what="check-in" />
@@ -1017,14 +1022,6 @@ export default function CustomizeTemplate() {
                       );
                     })()}
                   </div>
-                  {(() => {
-                    const all = sameRecord ? sharedTimes.windows : picked.flatMap((e) => setupOf(e.name).windows);
-                    return (
-                      <>
-                        {all.some(closesEarly) && <p className="mt-3 text-sm text-destructive">Check-in must close after it opens.</p>}
-                      </>
-                    );
-                  })()}
                 </>
               )}
             </div>
