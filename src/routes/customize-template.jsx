@@ -31,22 +31,22 @@ const CONSOLE_EVENTS = [
 
 /** System roles (the same list as the User Role dropdown in the user mapping file), each assigned to a boundary level in the microplan. */
 const MICROPLAN_ROLES = [
-  { name: "DISTRIBUTOR", people: 188, level: "Settlement" },
-  { name: "TRANSIT_POST_VACCINATOR", people: 20, level: "Settlement" },
-  { name: "REGISTRAR", people: 24, level: "Settlement" },
-  { name: "HEALTH_FACILITY_WORKER", people: 30, level: "Settlement" },
-  { name: "WAREHOUSE_MANAGER", people: 6, level: "Settlement" },
-  { name: "NATIONAL_SUPERVISOR", people: 1, level: "State" },
-  { name: "DISTRICT_SUPERVISOR", people: 6, level: "LGA" },
-  { name: "TEAM_SUPERVISOR", people: 18, level: "Ward" },
-  { name: "PROVINCIAL_SUPERVISOR", people: 1, level: "State" },
-  { name: "DASHBOARD_VIEWER", people: 2, level: "State" },
-  { name: "PROXIMITY_SUPERVISOR", people: 14, level: "Ward" },
-  { name: "CAMPAIGN_SUPERVISOR", people: 6, level: "LGA" },
-  { name: "PAYMENT_EDITOR", people: 2, level: "State" },
-  { name: "PAYMENT_REVIEWER", people: 2, level: "State" },
-  { name: "PAYMENT_APPROVER", people: 1, level: "State" },
-  { name: "FIELD_SUPPORT", people: 24, level: "Settlement" },
+  { name: "Distributor", people: 188, level: "Settlement" },
+  { name: "Transit post vaccinator", people: 20, level: "Settlement" },
+  { name: "Registrar", people: 24, level: "Settlement" },
+  { name: "Health facility worker", people: 30, level: "Settlement" },
+  { name: "Warehouse manager", people: 6, level: "Settlement" },
+  { name: "National supervisor", people: 1, level: "State" },
+  { name: "District supervisor", people: 6, level: "LGA" },
+  { name: "Team supervisor", people: 18, level: "Ward" },
+  { name: "Provincial supervisor", people: 1, level: "State" },
+  { name: "Dashboard viewer", people: 2, level: "State" },
+  { name: "Proximity supervisor", people: 14, level: "Ward" },
+  { name: "Campaign supervisor", people: 6, level: "LGA" },
+  { name: "Payment editor", people: 2, level: "State" },
+  { name: "Payment reviewer", people: 2, level: "State" },
+  { name: "Payment approver", people: 1, level: "State" },
+  { name: "Field support", people: 24, level: "Settlement" },
 ];
 
 /** One screen per step; every screen covers all events at once. */
