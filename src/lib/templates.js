@@ -382,7 +382,7 @@ function eventInstructions(events) {
         x.checkIn !== false && x.checkOut !== false && x.recorder ? [`   ${x.name} check-out: ${recorderNote(x.recorder)}`] : [],
       ),
       ...(e.setup.face && e.setup.faceMatch
-        ? [`   Face check: ${e.setup.faceMatch}% match needed, ${e.setup.faceChecks} a day, at least ${e.setup.faceGap} apart, between ${e.setup.faceFrom} and ${e.setup.faceTo}. If the face does not match, the person can use their PIN.`]
+        ? [`   Face check: ${e.setup.faceMatch}% match, ${e.setup.faceChecks} ${e.setup.faceChecks === "1" ? "time" : "times"} a day, ${e.setup.faceGap} apart, from ${e.setup.faceFrom} to ${e.setup.faceTo}. PIN backup is always on.`]
         : []),
       ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   A full day is: ${e.setup.fullDay}`] : []),
     ]),
