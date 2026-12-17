@@ -27,7 +27,7 @@ const TASKS = [
     icon: Fingerprint,
     title: "Configure Attendance",
     description: "Set up attendance for your campaign by marking non-working days, selecting how attendance will be captured, and creating registers to map users.",
-    action: "Setup Attendance",
+    action: "Setup Attendance Register",
     to: "/attendance",
   },
   { icon: ListChecks, title: "Define Checklists", description: DELIVERY_COPY, action: "Define Checklists", disabled: true },
