@@ -8,12 +8,11 @@ import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@
 import { AlertCard } from "@egovernments/digit-ui-components";
 import { DigitSelect, EventRow, EventTable, MultiSelect, Stepper, req } from "./customize-template";
 
-// Steps: 0 registers, 1 enrollment date, 2 de-enrollment date, 3 team code.
+// Steps: 0 registers, 1 dates (enrollment set here, de-enrollment explained), 2 team code.
 // De-enrollment date and team code are not set here: they are explained, then filled in the template.
 const MAP_STEPS = [
   { id: "registers", label: "Registers" },
-  { id: "enrollment", label: "Enrollment Date" },
-  { id: "deenrollment", label: "De-enrollment Date" },
+  { id: "dates", label: "Dates" },
   { id: "team", label: "Team Code" },
 ];
 const LAST_STEP = MAP_STEPS.length - 1;
@@ -22,7 +21,7 @@ const PER_EVENT = "Different date for each event";
 // For each event: everyone starts on one date, or each user's date is entered in the template.
 const SAME_FOR_USERS = "Same date for all users";
 const PER_USER = "Different date for each user";
-const DATE_TABLE = "260px 280px minmax(0,1fr)";
+const DATE_TABLE = "220px 260px minmax(0,1fr) 260px";
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -84,23 +83,18 @@ function SearchField({ id, label, value, onChange, placeholder }) {
   );
 }
 
-/** Register checklist with name and boundary search. Selections are kept while searching. */
+/** Register checklist with name search and Event / Boundary Level filters. Selections are kept while searching. */
 function RegisterPicker({ registers, selected, onChange, newIds }) {
   const [nameQuery, setNameQuery] = useState("");
-  const [boundaryQuery, setBoundaryQuery] = useState("");
   const [eventFilter, setEventFilter] = useState([]);
   const [levelFilter, setLevelFilter] = useState([]);
   const eventOptions = [...new Set(registers.map((r) => r.event).filter(Boolean))].map((value) => ({ value }));
   const levelOptions = [...new Set(registers.map((r) => r.boundary).filter(Boolean))].map((value) => ({ value }));
   const name = nameQuery.trim().toLowerCase();
-  const boundary = boundaryQuery.trim().toLowerCase();
-  const searching = !!(name || boundary || eventFilter.length || levelFilter.length);
-  // Boundary search matches the register's boundary name and its boundary levels.
-  const matchesBoundary = (r) => [r.boundaryName, r.boundary].some((v) => v?.toLowerCase().includes(boundary));
+  const searching = !!(name || eventFilter.length || levelFilter.length);
   const shown = registers.filter(
     (r) =>
       (!name || r.name.toLowerCase().includes(name)) &&
-      (!boundary || matchesBoundary(r)) &&
       (!eventFilter.length || eventFilter.includes(r.event)) &&
       (!levelFilter.length || levelFilter.includes(r.boundary)),
   );
@@ -117,7 +111,6 @@ function RegisterPicker({ registers, selected, onChange, newIds }) {
     <div className="mt-4 rounded-lg border border-border">
       <div className="flex flex-col gap-3 rounded-t-lg border-b border-border bg-info-bg p-3 sm:flex-row sm:items-end">
         <SearchField id="register-name-search" label="Register name" value={nameQuery} onChange={setNameQuery} placeholder="e.g. BILL 16273673" />
-        <SearchField id="register-boundary-search" label="Boundary" value={boundaryQuery} onChange={setBoundaryQuery} placeholder="e.g. Angwan or Ward" />
         <div className="min-w-0 flex-1">
           <span className="mb-1 block text-xs font-medium text-foreground">Event</span>
           <MultiSelect label="Event" placeholder="All events" options={eventOptions} selected={eventFilter} onChange={setEventFilter} />
@@ -131,7 +124,6 @@ function RegisterPicker({ registers, selected, onChange, newIds }) {
             type="button"
             onClick={() => {
               setNameQuery("");
-              setBoundaryQuery("");
               setEventFilter([]);
               setLevelFilter([]);
             }}
@@ -319,9 +311,9 @@ export default function MapTemplate() {
 
             {step === 1 && (
               <>
-                <h2 className="text-2xl font-bold text-heading">From which date should attendance be marked for these users?</h2>
+                <h2 className="text-2xl font-bold text-heading">From and until which date should attendance be marked for these users?</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  This is the enrollment date. Users appear on the register from this date and can be marked Present or Absent. For users who start later, change their date in the template.
+                  Users appear on the register from the enrollment date and can be marked Present or Absent. They leave the register after the de-enrollment date. For users who start later or stop early, add their dates in the template.
                 </p>
                 {!events.length ? (
                   <DateField
@@ -332,7 +324,7 @@ export default function MapTemplate() {
                     hint="The campaign start date is selected by default. You can change it if needed."
                   />
                 ) : (
-                  <EventTable columns={["Event", req("Enrollment date"), "Date"]} template={DATE_TABLE}>
+                  <EventTable columns={["Event", req("Enrollment date"), "Date", "De-enrollment date"]} template={DATE_TABLE}>
                     {events.map((e) => (
                       <EventRow key={e.name} template={DATE_TABLE}>
                         <span className="self-center text-sm font-semibold text-foreground">
@@ -369,31 +361,28 @@ export default function MapTemplate() {
                             </span>
                           </span>
                         )}
+                        <span className="self-center">
+                          <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
+                            Add in the template only for users who stop early.
+                          </span>
+                        </span>
                       </EventRow>
                     ))}
                   </EventTable>
                 )}
-              </>
-            )}
 
-            {step === 2 && (
-              <>
-                <h2 className="text-2xl font-bold text-heading">Until which date should attendance be marked for these users?</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  This is the de-enrollment date. Users leave the register after this date and can no longer be marked Present or Absent. For users who stop before the event ends, add their date in the template.
-                </p>
-                <AlertCard
+                {!events.length && <AlertCard
                   className="mt-4"
                   variant="default"
                   label="Info"
                   style={{ maxWidth: "none" }}
                   textStyle={{ color: "#363636" }}
                   text="Nothing to set here. Add a De-enrollment Date in the generated template only for users who stop early. Leave it blank for everyone else."
-                />
+                />}
               </>
             )}
 
-            {step === 3 && (
+            {step === 2 && (
               <>
                 <h2 className="text-2xl font-bold text-heading">Which users work in the same team?</h2>
                 <p className="mt-1 text-sm text-muted-foreground">

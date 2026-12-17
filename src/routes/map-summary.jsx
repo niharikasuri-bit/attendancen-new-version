@@ -17,7 +17,7 @@ export default function MapSummary() {
     <TemplateReview
       crumb="Customize your User Mapping Template"
       templateName="User Mapping Template"
-      backTo="/attendance/map-template?step=3"
+      backTo="/attendance/map-template?step=2"
       generateTo="/attendance/upload-mapping"
       workbook={workbook}
       guide={USER_COLUMN_GUIDE}
