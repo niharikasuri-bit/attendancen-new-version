@@ -121,7 +121,7 @@ export function workersOf(s, reg) {
 
 const onRegister = (worker, day) => day >= (worker.from ?? 1) && (worker.until == null || day <= worker.until);
 
-/** Register status for the period: In review (default), Returned with a comment, or Approved. */
+/** Register status for the period: In review (default) or Approved. */
 export const statusOf = (s, reg) => s.status?.[reg.id] ?? { state: "review" };
 
 /** The mark that stands now: the latest edit, or the team supervisor's original mark. */
@@ -212,16 +212,6 @@ export const supervisorActions = {
     save({ status });
     attendanceActions.log(
       regs.map((r) => ({ action: "Register Approved", register: r.id, details: `${r.boundary}, ${r.team} approved for ${PERIOD.label}.`, user: SUPERVISOR.name, role: SUPERVISOR.role })),
-    );
-  },
-  /** Send registers back to their team supervisors with a comment. Marking reopens on those registers. */
-  returnRegisters(regs, comment) {
-    const s = get();
-    const status = { ...s.status };
-    for (const r of regs) status[r.id] = { state: "returned", comment, by: SUPERVISOR.name, at: nowStamp() };
-    save({ status });
-    attendanceActions.log(
-      regs.map((r) => ({ action: "Register Returned", register: r.id, details: `${r.boundary}, ${r.team} returned to ${r.marker}. Comment: ${comment}`, user: SUPERVISOR.name, role: SUPERVISOR.role })),
     );
   },
   checkIn(method) {

@@ -1,10 +1,10 @@
 import { useCallback, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
-import { CircleAlert, CircleCheck, Download, Pencil, Undo2, UserCog } from "lucide-react";
+import { CircleAlert, CircleCheck, Download, Pencil, UserCog } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FolderTabs, MarkChip, Stat, StatStrip, Toast } from "@/components/supervisor-ui";
+import { FolderTabs, MarkChip, Stat, StatStrip, SupervisorNav, Toast } from "@/components/supervisor-ui";
 import { DAYS, EDIT_REASONS, PERIOD, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, markOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
 import { downloadSimpleSheet } from "@/lib/templates";
 
@@ -243,60 +243,6 @@ function WorkerDialog({ reg, worker, onClose, onSaved }) {
   );
 }
 
-/** Send registers back to their team supervisors. A comment is required. Shared with the registers list. */
-export function ReturnDialog({ regs, onClose, onSaved }) {
-  const [comment, setComment] = useState("");
-  const [error, setError] = useState("");
-  const one = regs.length === 1;
-  const save = (e) => {
-    e.preventDefault();
-    if (!comment.trim()) return setError("Enter a comment so the team supervisor knows what to fix.");
-    supervisorActions.returnRegisters(regs, comment.trim());
-    onSaved(one ? `${regs[0].boundary}, ${regs[0].team} returned to ${regs[0].marker}.` : `${regs.length} registers returned.`);
-    onClose();
-  };
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">{one ? "Return Register" : "Return Registers"}</DialogTitle>
-        <DialogDescription className="text-sm text-muted-foreground">
-          {one ? `${regs[0].boundary}, ${regs[0].team} goes back to ${regs[0].marker}` : `${regs.length} registers go back to their team supervisors`}, {one ? "who can mark it again." : "who can mark them again."}
-        </DialogDescription>
-        <form onSubmit={save} className="mt-2 grid gap-4">
-          <div>
-            <label htmlFor="return-comment" className="text-sm font-medium text-foreground">
-              What needs to be fixed? <span className="text-[#B91900]">*</span>
-            </label>
-            <textarea
-              id="return-comment"
-              rows={3}
-              value={comment}
-              onChange={(e) => {
-                setComment(e.target.value);
-                setError("");
-              }}
-              className="mt-1 w-full rounded-md border border-[#505A5F] px-3 py-2 text-sm"
-            />
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-[#B91900]">
-              {error}
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" onClick={onClose} className={outlineButton}>
-              Cancel
-            </button>
-            <button type="submit" className={primaryButton}>
-              {one ? "Return Register" : "Return Registers"}
-            </button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function Grid({ reg, store, onEdit, onWorker, locked }) {
   const [onlyAbsent, setOnlyAbsent] = useState(false);
   const rows = workersOf(store, reg)
@@ -365,17 +311,21 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
                         <span className="sr-only">Not on this register</span>
                       </span>
                     ) : value && locked ? (
-                      <span className={`inline-flex h-7 w-[76px] items-center justify-center rounded-sm text-xs font-semibold ${value === "P" ? "bg-[#F1FFF8] text-[#00703C]" : "bg-[#FFF4F4] text-[#B91900]"}`}>{label(value)}</span>
+                      <span title={label(value)} className={`inline-flex h-8 w-10 items-center justify-center rounded-sm text-sm font-bold ${value === "P" ? "bg-[#F1FFF8] text-[#00703C]" : "bg-[#FFF4F4] text-[#B91900]"}`}>
+                        <span aria-hidden="true">{value}</span>
+                        <span className="sr-only">{label(value)}</span>
+                      </span>
                     ) : value ? (
                       <button
                         type="button"
                         onClick={() => onEdit({ reg, worker: w, day: d.n, value, edited })}
                         aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. Change`}
-                        className={`group inline-flex h-7 w-[76px] items-center justify-center gap-1 rounded-sm text-xs font-semibold hover:ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
+                        title={label(value)}
+                        className={`group inline-flex h-8 w-10 items-center justify-center gap-0.5 rounded-sm text-sm font-bold hover:ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
                           value === "P" ? "bg-[#F1FFF8] text-[#00703C] hover:ring-[#00703C]" : "bg-[#FFF4F4] text-[#B91900] hover:ring-[#B91900]"
                         }`}
                       >
-                        {label(value)}
+                        <span aria-hidden="true">{value}</span>
                         <Pencil className={`size-3 ${edited ? "" : "hidden group-hover:inline group-focus-visible:inline"}`} aria-hidden="true" />
                       </button>
                     ) : (
@@ -392,7 +342,8 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
         </table>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Pencil className="size-3" aria-hidden="true" /> Day changed by you. See the Change Log tab for the reason. A dash means the worker was not on this register that day.
+        <span className="font-bold text-[#00703C]">P</span> Present · <span className="font-bold text-[#B91900]">A</span> Absent · <Pencil className="size-3" aria-hidden="true" /> Changed by
+        you · – Not on this register that day
       </p>
     </div>
   );
@@ -477,11 +428,10 @@ export default function SupervisorRegister() {
   const [tab, setTab] = useState("grid");
   const [cell, setCell] = useState(null);
   const [worker, setWorker] = useState(null);
-  const [returning, setReturning] = useState(false);
   const [toast, setToast] = useState("");
   const closeToast = useCallback(() => setToast(""), []);
   const reg = SUP_REGISTERS.find((r) => r.id === registerId);
-  if (!reg) return <Navigate to="/supervisor?tab=registers" replace />;
+  if (!reg) return <Navigate to="/supervisor" replace />;
   const st = registerStats(store, reg);
   const status = statusOf(store, reg);
   const locked = status.state === "approved";
@@ -505,7 +455,8 @@ export default function SupervisorRegister() {
   return (
     <AppShell>
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">
-        <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Attendance", to: "/supervisor?tab=registers" }, { label: "View Register" }]} />
+        <SupervisorNav />
+        <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Registers", to: "/supervisor" }, { label: "View Register" }]} />
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <h1 className="font-condensed text-3xl font-bold text-heading">
             {reg.boundary}, {reg.team}
@@ -514,11 +465,6 @@ export default function SupervisorRegister() {
             <button type="button" onClick={download} className={`${outlineButton} gap-2`}>
               <Download className="size-4" aria-hidden="true" /> Download Register
             </button>
-            {!locked && (
-              <button type="button" onClick={() => setReturning(true)} className={`${outlineButton} gap-2`}>
-                <Undo2 className="size-4" aria-hidden="true" /> Return Register
-              </button>
-            )}
           </div>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -533,14 +479,6 @@ export default function SupervisorRegister() {
           <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#A8D5BC] bg-[#F1FFF8] px-5 py-3 text-sm text-[#363636]">
             <CircleCheck className="size-5 shrink-0 text-[#00703C]" aria-hidden="true" />
             Approved by {status.by} for {PERIOD.label}. Attendance and workers on this register can no longer be changed.
-          </div>
-        )}
-        {status.state === "returned" && (
-          <div className="mt-4 flex items-start gap-3 rounded-lg border border-[#F2D6A6] bg-[#FFF8E5] px-5 py-3 text-sm text-[#363636]">
-            <Undo2 className="mt-0.5 size-5 shrink-0 text-[#7A4D00]" aria-hidden="true" />
-            <span>
-              Returned to {reg.marker}, who can mark this register again. Your comment: <b>{status.comment}</b>
-            </span>
           </div>
         )}
         {!st.markedToday && (
@@ -569,7 +507,6 @@ export default function SupervisorRegister() {
         </section>
         {cell && <EditDialog cell={cell} onClose={() => setCell(null)} onSaved={setToast} />}
         {worker && <WorkerDialog reg={reg} worker={worker} onClose={() => setWorker(null)} onSaved={setToast} />}
-        {returning && <ReturnDialog regs={[reg]} onClose={() => setReturning(false)} onSaved={setToast} />}
       </main>
       <Toast text={toast} onClose={closeToast} />
     </AppShell>

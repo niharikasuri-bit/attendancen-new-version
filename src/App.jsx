@@ -9,6 +9,7 @@ import UploadRegisters from "./routes/upload-registers";
 import MapTemplate from "./routes/map-template";
 import SupervisorHome from "./routes/supervisor-home";
 import SupervisorRegister from "./routes/supervisor-register";
+import SupervisorMe from "./routes/supervisor-me";
 import { AddUser, BulkUploadUsers, UserManagement } from "./routes/user-management";
 import MapSummary from "./routes/map-summary";
 import UploadMapping from "./routes/upload-mapping";
@@ -20,7 +21,8 @@ import HelpCenter from "./routes/help-center";
 const TITLES = {
   "/": "Choose Your Role",
   "/campaign": "Campaign Setup",
-  "/supervisor": "Attendance",
+  "/supervisor": "Registers",
+  "/supervisor/me": "My Attendance",
   "/users": "User Management",
   "/users/new": "Add User",
   "/users/upload": "Bulk Upload Users",
@@ -79,6 +81,7 @@ export default function App() {
       <Route path="/" element={<RoleSelect />} />
       <Route path="/campaign" element={<CampaignSetup />} />
       <Route path="/supervisor" element={<SupervisorHome />} />
+      <Route path="/supervisor/me" element={<SupervisorMe />} />
       <Route path="/users" element={<UserManagement />} />
       <Route path="/users/new" element={<AddUser />} />
       <Route path="/users/upload" element={<BulkUploadUsers />} />

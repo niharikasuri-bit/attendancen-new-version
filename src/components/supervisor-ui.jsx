@@ -1,6 +1,7 @@
 // Shared pieces for the role screens: the metric strip (as on Manage Attendance Register),
 // folder tabs and the grey "about" box (as on the Bill page), and the persona card.
 import { useEffect, useRef } from "react";
+import { NavLink } from "react-router-dom";
 import { CircleCheck, UserRound, X } from "lucide-react";
 import { SUPERVISOR, PERIOD } from "@/lib/supervisor-data";
 
@@ -127,5 +128,23 @@ export function Toast({ text, onClose }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The proximity supervisor's two places: the registers they look after (work) and their own attendance. */
+export function SupervisorNav() {
+  const link = ({ isActive }) =>
+    `-mb-px border-b-[3px] px-4 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+      isActive ? "border-primary text-[#A84009]" : "border-transparent text-muted-foreground hover:text-foreground"
+    }`;
+  return (
+    <nav aria-label="Proximity supervisor" className="-mx-6 -mt-4 mb-4 flex gap-1 border-b border-border bg-card px-6">
+      <NavLink to="/supervisor" end className={link}>
+        Registers
+      </NavLink>
+      <NavLink to="/supervisor/me" className={link}>
+        My Attendance
+      </NavLink>
+    </nav>
   );
 }
