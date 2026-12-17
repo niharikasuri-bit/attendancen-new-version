@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
-import { AREA_LEVELS, areaOptions, emptyAreas, levelsOf, setArea } from "@/lib/boundaries";
+import { AREA_LEVELS, areaOpen, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getState } from "@/lib/attendance-store";
@@ -291,7 +291,7 @@ export function DigitSelect({ label, options, value, onChange, width }) {
   );
 }
 
-export function MultiSelect({ label, placeholder, options, selected, onChange, selectAll = true }) {
+export function MultiSelect({ label, placeholder, options, selected, onChange, selectAll = true, disabled = false }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const listRef = useRef(null);
@@ -325,9 +325,10 @@ export function MultiSelect({ label, placeholder, options, selected, onChange, s
         aria-label={label}
         onClick={toggleOpen}
         aria-expanded={open}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-card px-3 py-2.5 text-left text-sm ${open ? "border-primary" : "border-[#505A5F]"}`}
+        disabled={disabled}
+        className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2.5 text-left text-sm ${disabled ? "cursor-not-allowed border-[#D6D5D4] bg-[#F3F3F3]" : `bg-card ${open ? "border-primary" : "border-[#505A5F]"}`}`}
       >
-        <span className={`truncate ${selected.length ? "text-foreground" : "text-muted-foreground"}`}>
+        <span className={`truncate ${disabled ? "text-[#505A5F]" : selected.length ? "text-foreground" : "text-muted-foreground"}`}>
           {selected.length ? (selected.length > 3 ? `${selected.length} selected` : selected.join(", ")) : placeholder}
         </span>
         {open ? <ChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
@@ -724,7 +725,7 @@ export default function CustomizeTemplate() {
                       <span className="px-4 py-2.5">Event</span>
                       {AREA_LEVELS.map((l) => (
                         <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
-                          {l}
+                          {l} <span className="font-normal text-[#505A5F]">({levelTotal(l)})</span>
                         </span>
                       ))}
                     </div>
@@ -737,22 +738,27 @@ export default function CustomizeTemplate() {
                       return (
                         <div key={e.name} className="grid border-t border-border" style={{ gridTemplateColumns: WHERE_COLS }}>
                           <span className="self-center px-4 py-2 text-sm font-semibold text-foreground">{e.name}</span>
-                          {AREA_LEVELS.map((l) => (
-                            <div key={l} className="flex border-l border-[#D6D5D4] px-3 py-2">
-                              <MultiSelect
-                                label={`${l} for ${e.shared && !single ? "all events" : e.name}`}
-                                placeholder={`Select ${l === "LGA" ? "LGAs" : `${l.toLowerCase()}s`}...`}
-                                options={areaOptions(l, areas)}
-                                selected={areas[l] ?? []}
-                                onChange={(list) => pick(l, list)}
-                              />
-                            </div>
-                          ))}
+                          {AREA_LEVELS.map((l, i) => {
+                            const open = areaOpen(l, areas);
+                            const options = open ? areaOptions(l, areas) : [];
+                            const above = AREA_LEVELS[i - 1];
+                            return (
+                              <div key={l} className="flex border-l border-[#D6D5D4] px-3 py-2">
+                                <MultiSelect
+                                  label={`${l} for ${e.shared && !single ? "all events" : e.name}`}
+                                  placeholder={open ? `Select from ${countOf(options.length, l)}` : `Select ${above === "LGA" ? "an LGA" : `a ${above?.toLowerCase()}`} first`}
+                                  options={options}
+                                  selected={areas[l] ?? []}
+                                  onChange={(list) => pick(l, list)}
+                                  disabled={!open}
+                                />
+                              </div>
+                            );
+                          })}
                         </div>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-sm text-muted-foreground">Pick the boundaries where attendance is taken. A level left empty is not used.</p>
                 </>
               )}
 

@@ -30,13 +30,26 @@ const PARENT = { LGA: "State", Ward: "LGA", Settlement: "Ward" };
 export const AREA_LEVELS = ["State", "LGA", "Ward", "Settlement"];
 export const emptyAreas = () => ({ State: [], LGA: [], Ward: [], Settlement: [] });
 
-/** Boundaries offered at a level: only those under the boundaries picked one level up, if any were picked. */
+const CHILD = { State: "LGA", LGA: "Ward", Ward: "Settlement" };
+/** How many boundaries a level has, and how to say it: "6 LGAs", "1 ward". */
+export const levelTotal = (level) => BY_LEVEL[level].length;
+export const countOf = (n, level) => `${n} ${level === "LGA" ? (n === 1 ? "LGA" : "LGAs") : `${level.toLowerCase()}${n === 1 ? "" : "s"}`}`;
+
+/**
+ * Boundaries offered at a level. State is always open; every other level opens only once something is
+ * picked one level up, and then offers only the boundaries under those picks. Each option shows how many
+ * boundaries sit under it, as the old boundary level dropdown did.
+ */
 export function areaOptions(level, areas) {
-  const list = BY_LEVEL[level];
   const parentLevel = PARENT[level];
-  const parents = parentLevel ? areas[parentLevel] ?? [] : [];
-  return (parents.length ? list.filter((b) => parents.includes(b.parent)) : list).map((b) => ({ value: b.name, meta: b.parent && !parents.length ? b.parent : undefined }));
+  const parents = parentLevel ? areas[parentLevel] ?? [] : null;
+  const list = parents ? BY_LEVEL[level].filter((b) => parents.includes(b.parent)) : BY_LEVEL[level];
+  const child = CHILD[level];
+  return list.map((b) => ({ value: b.name, meta: child ? countOf(BY_LEVEL[child].filter((c) => c.parent === b.name).length, child) : undefined }));
 }
+
+/** A level can be picked from once the level above it has a pick. */
+export const areaOpen = (level, areas) => !PARENT[level] || (areas[PARENT[level]] ?? []).length > 0;
 
 /** Set one level's picks, then drop picks further down that no longer sit under a picked boundary. */
 export function setArea(areas, level, picked) {
