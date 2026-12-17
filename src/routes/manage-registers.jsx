@@ -233,13 +233,6 @@ export default function ManageRegisters() {
             options={[...new Set(registers.map((r) => r.frequency))].map((f) => ({ value: f, label: frequencyLabel(f) }))}
             allLabel="All frequencies"
           />
-          <SelectFilter
-            label="Attendance officer"
-            value={draft.officer}
-            onChange={setField("officer")}
-            options={[...new Set(registers.map((r) => r.officer).filter(Boolean))]}
-            allLabel="All officers"
-          />
           <SelectFilter label="User mapping status" value={draft.status} onChange={setField("status")} options={STATUS_OPTIONS} allLabel="All statuses" />
           <div className="ml-auto flex items-center gap-4">
             <button
@@ -339,24 +332,23 @@ export default function ManageRegisters() {
                   <th className="px-4 py-3 text-right">Total users</th>
                   <th className="px-4 py-3 text-right">Active users</th>
                   <th className="px-4 py-3">Unmapped users</th>
-                  <th className="px-4 py-3">Frequency</th>
                   <th className="px-4 py-3">Verification</th>
+                  <th className="px-4 py-3">Frequency</th>
                   <th className="px-4 py-3">Timings</th>
-                  <th className="px-4 py-3">Attendance officer</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={12}>
+                    <td colSpan={11}>
                       <Loader text="Loading registers…" />
                     </td>
                   </tr>
                 )}
                 {!loading && pageRows.length === 0 && (
                   <tr>
-                    <td colSpan={12} className="px-4 py-10 text-center">
+                    <td colSpan={11} className="px-4 py-10 text-center">
                       <p className="text-sm font-medium text-foreground">No registers match your filters.</p>
                       <button onClick={clearFilters} className="mt-2 text-sm font-medium text-primary hover:underline">
                         Clear filters
@@ -397,8 +389,8 @@ export default function ManageRegisters() {
                           );
                         })()}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{frequencyLabel(r.frequency)}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{verificationLabel(r.template) ?? dash}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{frequencyLabel(r.frequency)}</td>
                       <td className="px-4 py-3 text-sm text-foreground">
                         {r.template
                           ? sessionLines(r.template).map((l, i) => (
@@ -408,7 +400,6 @@ export default function ManageRegisters() {
                             ))
                           : dash}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-foreground">{r.officer || <span className="text-muted-foreground">Not assigned</span>}</td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {/* A register is active while it has active users to mark attendance for. */}
                         {r.active > 0 ? (
