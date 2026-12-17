@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Plus, Trash2, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -101,12 +101,12 @@ const SAME_LABEL = {
  * Lines touch the circles: 4px orange up to the current step, 2px grey after it.
  */
 const lineClass = (k, current) => (k <= current ? "h-1 bg-[#C84C0E]" : "h-0.5 bg-[#D6D5D4]");
-function Stepper({ current, onSelect }) {
-  const last = STEPS.length - 1;
+export function Stepper({ current, onSelect, steps = STEPS }) {
+  const last = steps.length - 1;
   return (
     <nav aria-label="Progress" className="mt-5">
-      <ol className="grid w-full items-start" style={{ gridTemplateColumns: STEPS.map((_, i) => (i ? "minmax(24px,1fr) auto" : "auto")).join(" ") }}>
-        {STEPS.map((s, i) => {
+      <ol className="grid w-full items-start" style={{ gridTemplateColumns: steps.map((_, i) => (i ? "minmax(24px,1fr) auto" : "auto")).join(" ") }}>
+        {steps.map((s, i) => {
           const done = i < current;
           const on = i === current;
           return (
@@ -283,7 +283,7 @@ export function DigitSelect({ label, options, value, onChange, width }) {
   );
 }
 
-function MultiSelect({ label, placeholder, options, selected, onChange, selectAll = true }) {
+export function MultiSelect({ label, placeholder, options, selected, onChange, selectAll = true }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const listRef = useRef(null);
@@ -503,12 +503,23 @@ export default function CustomizeTemplate() {
   const resuming = params.get("step") !== null;
   const saved = resuming ? getState().templateEvents ?? [] : [];
   const first = saved[0]?.setup;
-  const [events, setEvents] = useState(() =>
-    CONSOLE_EVENTS.map((e) => {
+  // Events from the console, plus any the admin added and named here (those can be removed).
+  const [events, setEvents] = useState(() => [
+    ...CONSOLE_EVENTS.map((e) => {
       const s = saved.find((x) => x.name === e.name);
-      return s ? { name: e.name, picked: true, from: s.from, to: s.to } : { ...e, picked: false };
+      return s ? { id: e.name, name: e.name, picked: true, from: s.from, to: s.to } : { id: e.name, ...e, picked: false };
     }),
-  );
+    ...saved.filter((x) => !CONSOLE_EVENTS.some((e) => e.name === x.name)).map((x) => ({ id: `custom-${x.name}`, name: x.name, picked: true, from: x.from, to: x.to, custom: true })),
+  ]);
+  const addEvent = () => setEvents((prev) => [...prev, { id: `custom-${Date.now()}`, name: "", picked: true, from: "", to: "", custom: true }]);
+  const removeEvent = (id) => setEvents((prev) => prev.filter((x) => x.id !== id));
+  // A named event needs a name that no other event has.
+  const nameError = (e) => {
+    if (!e.custom) return "";
+    const name = e.name.trim();
+    if (!name) return "Enter a name for this event.";
+    return events.some((x) => x.id !== e.id && x.name.trim().toLowerCase() === name.toLowerCase()) ? "An event with this name already exists." : "";
+  };
   const [windowInfoOpen, setWindowInfoOpen] = useState(true);
   const [pinInfoOpen, setPinInfoOpen] = useState(true);
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
@@ -552,7 +563,7 @@ export default function CustomizeTemplate() {
   const canContinue = (() => {
     switch (step) {
       case "events":
-        return picked.length > 0 && picked.every((e) => e.from && e.to && e.to >= e.from);
+        return picked.length > 0 && picked.every((e) => e.from && e.to && e.to >= e.from) && !events.some((e) => nameError(e));
       case "where":
         return sameWhere ? sharedLevels.length > 0 : picked.every((e) => setupOf(e.name).levels.length > 0);
       case "who":
@@ -632,15 +643,39 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Which events need attendance?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Pick each event that needs an attendance register and set its start and end dates.</p>
-                  <EventTable columns={["Event", req("Start date"), req("End date")]} template="260px 170px 170px">
-                    {events.map((e, i) => {
-                      const set = (patch) => setEvents((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                  <EventTable columns={["Event", req("Start date"), req("End date"), ""]} template="260px 170px 170px minmax(0,1fr)">
+                    {events.map((e) => {
+                      const set = (patch) => setEvents((prev) => prev.map((x) => (x.id === e.id ? { ...x, ...patch } : x)));
+                      // The empty-name message waits until the field has been left; Next stays off either way.
+                      const error = e.name.trim() || e.touched ? nameError(e) : "";
                       return (
-                        <EventRow key={e.name} template="260px 170px 170px">
-                          <button type="button" onClick={() => set({ picked: !e.picked })} className="flex items-center gap-3 self-center text-left">
-                            <Checkbox checked={e.picked} size="size-4.5" />
-                            <span className="text-sm font-semibold text-foreground">{e.name}</span>
-                          </button>
+                        <EventRow key={e.id} template="260px 170px 170px minmax(0,1fr)">
+                          {e.custom ? (
+                            <div className="flex items-start gap-3">
+                              <button type="button" role="checkbox" aria-checked={e.picked} aria-label={`Add ${e.name || "this event"} to the template`} onClick={() => set({ picked: !e.picked })} className="mt-2.5">
+                                <Checkbox checked={e.picked} size="size-4.5" />
+                              </button>
+                              <div className="min-w-0 flex-1">
+                                <input
+                                  type="text"
+                                  aria-label="Event name"
+                                  aria-invalid={!!error || undefined}
+                                  aria-describedby={error ? `${e.id}-error` : undefined}
+                                  placeholder="Event name"
+                                  value={e.name}
+                                  onChange={(ev) => set({ name: ev.target.value })}
+                                  onBlur={() => set({ touched: true })}
+                                  className={`${dateClass} ${error ? "border-destructive" : ""}`}
+                                />
+                                {error && <p id={`${e.id}-error`} className="mt-1 text-xs text-destructive">{error}</p>}
+                              </div>
+                            </div>
+                          ) : (
+                            <button type="button" onClick={() => set({ picked: !e.picked })} className="flex items-center gap-3 self-center text-left">
+                              <Checkbox checked={e.picked} size="size-4.5" />
+                              <span className="text-sm font-semibold text-foreground">{e.name}</span>
+                            </button>
+                          )}
                           {e.picked ? (
                             <>
                               <input type="date" aria-label={`${e.name} start date`} value={e.from} onChange={(ev) => set({ from: ev.target.value })} className={dateClass} />
@@ -651,10 +686,29 @@ export default function CustomizeTemplate() {
                               <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not added to template</span>
                             </span>
                           )}
+                          {e.custom ? (
+                            <button
+                              type="button"
+                              onClick={() => removeEvent(e.id)}
+                              aria-label={`Remove ${e.name || "this event"}`}
+                              className="flex h-9 items-center gap-1.5 justify-self-start rounded-md px-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" /> Remove
+                            </button>
+                          ) : (
+                            <span />
+                          )}
                         </EventRow>
                       );
                     })}
                   </EventTable>
+                  <button
+                    type="button"
+                    onClick={addEvent}
+                    className="mt-4 inline-flex items-center gap-2 rounded-md border border-primary bg-white px-4 py-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <Plus className="size-4" aria-hidden="true" /> Add Event
+                  </button>
                 </>
               )}
 

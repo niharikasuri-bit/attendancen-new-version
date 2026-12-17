@@ -69,10 +69,10 @@ const USER_SHEETS = [
 ];
 
 const ROLE_OPTIONS = [
-  "DISTRIBUTOR", "HEALTH_FACILITY_WORKER", "WAREHOUSE_MANAGER", "NATIONAL_SUPERVISOR",
-  "DISTRICT_SUPERVISOR", "TEAM_SUPERVISOR", "PROVINCIAL_SUPERVISOR", "DASHBOARD_VIEWER",
-  "PROXIMITY_SUPERVISOR", "CAMPAIGN_SUPERVISOR", "PAYMENT_EDITOR", "PAYMENT_REVIEWER",
-  "PAYMENT_APPROVER", "FIELD_SUPPORT",
+  "DISTRIBUTOR", "TRANSIT_POST_VACCINATOR", "REGISTRAR", "HEALTH_FACILITY_WORKER",
+  "WAREHOUSE_MANAGER", "NATIONAL_SUPERVISOR", "DISTRICT_SUPERVISOR", "TEAM_SUPERVISOR",
+  "PROVINCIAL_SUPERVISOR", "DASHBOARD_VIEWER", "PROXIMITY_SUPERVISOR", "CAMPAIGN_SUPERVISOR",
+  "PAYMENT_EDITOR", "PAYMENT_REVIEWER", "PAYMENT_APPROVER", "FIELD_SUPPORT",
 ];
 
 function registerInstructions({ levels, frequency, sessions }) {
@@ -642,8 +642,10 @@ function mappingRegisters() {
 const roleCode = (name) => name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
 /** Roles the attendee tab offers: only those picked for the selected registers' events; the full list if none were picked. */
 function attendeeRoles(registers) {
-  const picked = [...new Set(registers.flatMap((r) => r.template?.roles ?? []).map(roleCode))];
-  return picked.length ? picked : ROLE_OPTIONS;
+  const picked = new Set(registers.flatMap((r) => r.template?.roles ?? []).map(roleCode));
+  // Only real system roles go in the dropdown, kept in the system's order.
+  const valid = ROLE_OPTIONS.filter((role) => picked.has(role));
+  return valid.length ? valid : ROLE_OPTIONS;
 }
 
 const SAME_DATE = "Same date for all users";
