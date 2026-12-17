@@ -325,8 +325,7 @@ export default function MapTemplate() {
                   />
                 ) : (
                   <EventTable
-                    groups={[{ label: "" }, { label: req("Enrollment date"), span: 2 }, { label: "" }]}
-                    columns={["Event", "Applies to", "Date", <span className="-my-2.5 -mt-8 block border-l border-border py-2.5 pl-4 pt-8">De-enrollment date</span>]}
+                    columns={["Event", req("Enrollment date is"), "Enrollment date", <span className="-my-2.5 block border-l border-border py-2.5 pl-4">De-enrollment date</span>]}
                     template={DATE_TABLE}
                   >
                     {events.map((e) => (
