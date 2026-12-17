@@ -333,7 +333,11 @@ export default function MapTemplate() {
                             )}
                           </div>
                         ) : (
-                          <span className="self-center text-sm text-[#505A5F]">Enter each user’s date in the template</span>
+                          <span className="self-center">
+                            <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
+                              Set an enrollment date for every user on each tab of the generated template: Frontline Workers, Attendance Markers and Attendance Approvers.
+                            </span>
+                          </span>
                         )}
                       </EventRow>
                     ))}
