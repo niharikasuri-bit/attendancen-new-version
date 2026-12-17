@@ -27,7 +27,6 @@ const CONSOLE_EVENTS = [
   { name: "Training", from: "2026-06-26", to: "2026-06-28" },
   { name: "Independent monitoring", from: "2026-07-03", to: "2026-07-05" },
   { name: "LQAS", from: "2026-07-08", to: "2026-07-09" },
-  { name: "Supervision", from: "", to: "" },
   { name: "Warehouse", from: "", to: "" },
 ];
 
