@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, CloudUpload, Fingerprint, Inbox, ListChecks, MapPinned, PackagePlus, Pencil, Wallet } from "lucide-react";
+import { ClipboardList, CloudUpload, Fingerprint, Inbox, Plus, UserPlus, ListChecks, MapPinned, PackagePlus, Pencil, Wallet } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 
 const DELIVERY_COPY =
@@ -108,7 +108,7 @@ function SetupTabs() {
               aria-controls="setup-panel"
               tabIndex={on ? 0 : -1}
               onClick={() => setTab(t.id)}
-              className={`relative h-14 text-left text-lg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-[6px] focus-visible:outline-primary ${
+              className={`relative h-14 text-left text-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-[6px] focus-visible:outline-primary ${
                 on
                   ? "z-10 rounded-t-lg border-2 border-b-4 border-primary bg-card pl-[22px] pr-6 font-medium text-primary"
                   : "px-6 text-muted-foreground hover:bg-[#FBEEE8] hover:text-[#A33E0B]"
@@ -123,28 +123,36 @@ function SetupTabs() {
         {tab === "attendance" ? (
           <>
             <div className="grid gap-3 p-6">
-              <h2 className="flex items-center gap-2 text-xl font-bold text-heading">
+              <h2 className="flex items-center gap-2 text-xl font-bold leading-[1.14] text-heading">
                 <Fingerprint className="size-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
-                {ATTENDANCE.title}
+                Manage Register
               </h2>
-              <p className="text-sm text-muted-foreground">{ATTENDANCE.description}</p>
+              <p className="text-base leading-[1.37] text-muted-foreground">{ATTENDANCE.description}</p>
             </div>
-            <div className="border-t border-border px-6 py-4">
+            <div className="flex flex-wrap gap-4 border-t border-border px-6 py-4">
+              <Link
+                to="/attendance/map-template"
+                className="inline-flex h-10 min-w-[240px] items-center justify-center gap-1.5 rounded-sm border border-primary bg-card px-4 text-base font-bold text-primary hover:border-[#A33E0B] hover:bg-[#FBEEE8] hover:text-[#A33E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <UserPlus className="size-4" strokeWidth={2.4} aria-hidden="true" />
+                Add User
+              </Link>
               <Link
                 to={ATTENDANCE.to}
-                className="inline-flex h-10 min-w-[240px] items-center justify-center rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex h-10 min-w-[240px] items-center justify-center gap-1.5 rounded-sm border border-primary bg-primary px-4 text-base font-bold text-primary-foreground hover:bg-[#A63E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
+                <Plus className="size-4" strokeWidth={2.4} aria-hidden="true" />
                 {ATTENDANCE.action}
               </Link>
             </div>
           </>
         ) : (
           <div className="grid gap-3 p-6">
-            <h2 className="flex items-center gap-2 text-xl font-bold text-heading">
+            <h2 className="flex items-center gap-2 text-xl font-bold leading-[1.14] text-heading">
               <Wallet className="size-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
               Payments
             </h2>
-            <p role="status" className="flex items-center gap-2 rounded-md border border-dashed border-[#B1B4B6] bg-[#FAFAFA] px-4 py-3 text-sm text-muted-foreground">
+            <p role="status" className="flex items-center gap-2 rounded-md border border-dashed border-[#B1B4B6] bg-[#FAFAFA] px-4 py-3 text-base text-muted-foreground">
               <Inbox className="size-4 shrink-0" aria-hidden="true" />
               Payment setup is not in this prototype yet.
             </p>
