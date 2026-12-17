@@ -725,7 +725,7 @@ export default function CustomizeTemplate() {
                       <span className="px-4 py-2.5">Event</span>
                       {AREA_LEVELS.map((l) => (
                         <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
-                          {l} <span className="font-normal text-[#505A5F]">({levelTotal(l)})</span>
+                          {l} ({levelTotal(l)})
                         </span>
                       ))}
                     </div>
