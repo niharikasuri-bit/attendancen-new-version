@@ -173,8 +173,8 @@ export const attendanceActions = {
       action: e.action,
       register: e.register ?? "",
       details: e.details,
-      user: CURRENT_USER.name,
-      role: CURRENT_USER.role,
+      user: e.user ?? CURRENT_USER.name,
+      role: e.role ?? CURRENT_USER.role,
       at,
     }));
     setState({ auditLog: [...rows, ...getState().auditLog] });

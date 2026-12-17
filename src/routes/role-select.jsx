@@ -7,7 +7,7 @@ import { AlertCard } from "@egovernments/digit-ui-components";
 // Only the campaign admin's screens are built; the other roles show an info message.
 const ROLES = [
   { id: "admin", icon: Settings, title: "Campaign admin", text: "Sets the rules, generates the templates, then maps users", to: "/campaign" },
-  { id: "supervisor", icon: ClipboardCheck, title: "Proximity supervisor", text: "Marks attendance, then uploads for checking" },
+  { id: "supervisor", icon: ClipboardCheck, title: "Proximity supervisor", text: "Marks own attendance, checks and corrects the registers in their wards", to: "/supervisor" },
   { id: "editor", icon: PencilLine, title: "Payment editor", text: "Resolves flags and corrects lines, each with a reason" },
   { id: "reviewer", icon: SearchCheck, title: "Payment reviewer", text: "Checks every changed line and the totals" },
   { id: "approver", icon: BadgeCheck, title: "Payment approver", text: "Approves, signs where required, and releases" },

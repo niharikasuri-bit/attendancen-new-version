@@ -7,6 +7,8 @@ import CustomizeTemplate from "./routes/customize-template";
 import RegisterSummary from "./routes/register-summary";
 import UploadRegisters from "./routes/upload-registers";
 import MapTemplate from "./routes/map-template";
+import SupervisorHome from "./routes/supervisor-home";
+import SupervisorRegister from "./routes/supervisor-register";
 import MapSummary from "./routes/map-summary";
 import UploadMapping from "./routes/upload-mapping";
 import ManageRegisters from "./routes/manage-registers";
@@ -17,6 +19,7 @@ import HelpCenter from "./routes/help-center";
 const TITLES = {
   "/": "Choose Your Role",
   "/campaign": "Campaign Setup",
+  "/supervisor": "Attendance",
   "/attendance": "Attendance Setup & Management",
   "/attendance/customize": "Customize Attendance Register Template",
   "/attendance/register-summary": "Preview Your Attendance Register Template",
@@ -33,7 +36,7 @@ function useDocumentTitle() {
   const { pathname } = useLocation();
   useEffect(() => {
     const path = pathname.replace(/\/+$/, "") || "/";
-    const title = TITLES[path] ?? (path.startsWith("/attendance/registers/") ? "View Register" : null);
+    const title = TITLES[path] ?? (path.startsWith("/attendance/registers/") || path.startsWith("/supervisor/registers/") ? "View Register" : null);
     document.title = title ? `${title} | DIGIT HCM` : "DIGIT HCM";
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -71,6 +74,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<RoleSelect />} />
       <Route path="/campaign" element={<CampaignSetup />} />
+      <Route path="/supervisor" element={<SupervisorHome />} />
+      <Route path="/supervisor/registers/:registerId" element={<SupervisorRegister />} />
       <Route path="/attendance" element={<AttendanceHome />} />
       <Route path="/attendance/new-register" element={<Navigate to="/attendance/customize" replace />} />
       <Route path="/attendance/customize" element={<CustomizeTemplate />} />
