@@ -61,7 +61,7 @@ function AddButtons() {
       <Link to="/users/upload" className={outlineButton}>
         <Upload className="size-4" aria-hidden="true" /> Bulk Upload Users
       </Link>
-      <button type="button" disabled className="inline-flex h-10 cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-[#D6D5D4] bg-[#E6E6E6] px-4 text-sm font-medium text-[#505A5F]">
+      <button type="button" className={solidButton}>
         <Plus className="size-4" aria-hidden="true" /> Add User Manually
       </button>
     </div>
