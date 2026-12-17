@@ -1,9 +1,9 @@
 // Shared pieces for the role screens: the metric strip (as on Manage Attendance Register),
 // folder tabs and the grey "about" box (as on the Bill page), and the persona card.
 import { useEffect, useRef } from "react";
-import { NavLink } from "react-router-dom";
-import { CircleCheck, UserRound, X } from "lucide-react";
-import { SUPERVISOR, PERIOD } from "@/lib/supervisor-data";
+import { NavLink, useLocation } from "react-router-dom";
+import { CalendarCheck, CircleCheck, ClipboardList, UserRound, X } from "lucide-react";
+import { SUPERVISOR, PERIOD, SUP_REGISTERS, TODAY, issuesOf, ownDays, statusOf, useSupervisorStore } from "@/lib/supervisor-data";
 
 export function Stat({ label, value, tone }) {
   return (
@@ -131,20 +131,59 @@ export function Toast({ text, onClose }) {
   );
 }
 
-/** The proximity supervisor's two places: the registers they look after (work) and their own attendance. */
-export function SupervisorNav() {
+/**
+ * The proximity supervisor's side menu: their work (the registers they check) and their own attendance
+ * are two separate places, as "My Team" and "Me" are in HR products. Each link carries its own status.
+ */
+function SupervisorSideNav() {
+  const store = useSupervisorStore();
+  const open = SUP_REGISTERS.flatMap((r) => (statusOf(store, r).state === "approved" ? [] : issuesOf(store, r))).length;
+  const today = ownDays(store)[TODAY - 1].rec;
+  const onMe = useLocation().pathname.includes("/supervisor/me");
   const link = ({ isActive }) =>
-    `-mb-px border-b-[3px] px-4 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
-      isActive ? "border-primary text-[#A84009]" : "border-transparent text-muted-foreground hover:text-foreground"
+    `flex items-start gap-3 rounded-md border-l-[3px] px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+      isActive ? "border-primary bg-[#FBEEE8] font-bold text-[#A84009]" : "border-transparent font-medium text-[#363636] hover:bg-muted"
     }`;
   return (
-    <nav aria-label="Proximity supervisor" className="-mx-6 -mt-4 mb-4 flex gap-1 border-b border-border bg-card px-6">
-      <NavLink to="/supervisor" end className={link}>
-        Registers
-      </NavLink>
-      <NavLink to="/supervisor/me" className={link}>
-        My Attendance
-      </NavLink>
-    </nav>
+    <aside className="w-60 shrink-0 border-r border-border bg-card px-3 py-4">
+      <div className="flex items-center gap-3 px-2 pb-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#FBEEE8] text-primary" aria-hidden="true">
+          <UserRound className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-condensed text-lg font-bold leading-tight text-heading">{SUPERVISOR.name}</p>
+          <p className="text-xs text-muted-foreground">{SUPERVISOR.role}</p>
+        </div>
+      </div>
+      <nav aria-label="Proximity supervisor" className="grid gap-1 border-t border-border pt-3">
+        <NavLink to="/supervisor" className={() => link({ isActive: !onMe })}>
+          <ClipboardList className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            My Work
+            <span className="block text-xs font-normal text-muted-foreground">{open ? `${open} ${open === 1 ? "thing" : "things"} to check` : "Nothing to check"}</span>
+          </span>
+          {open > 0 && <span className="rounded-full bg-[#B91900] px-2 py-0.5 text-xs font-bold text-white">{open}</span>}
+        </NavLink>
+        <NavLink to="/supervisor/me" className={link}>
+          <CalendarCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            My Attendance
+            <span className="block text-xs font-normal text-muted-foreground">
+              {!today ? "Not checked in today" : today.out ? `Checked out ${today.out}` : `Checked in ${today.in}`}
+            </span>
+          </span>
+        </NavLink>
+      </nav>
+    </aside>
+  );
+}
+
+/** Page frame for every proximity supervisor screen: side menu on the left, the page on the right. */
+export function SupervisorLayout({ children }) {
+  return (
+    <div className="flex min-w-0 flex-1">
+      <SupervisorSideNav />
+      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">{children}</main>
+    </div>
   );
 }

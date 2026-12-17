@@ -65,7 +65,7 @@ function seedMark(reg, worker, day) {
 }
 
 const KEY = "attendanceNewVersionSupervisor";
-const EMPTY = { edits: [], own: {}, log: [], roster: [], status: {} };
+const EMPTY = { edits: [], own: {}, log: [], roster: [], status: {}, checked: [], reminded: [] };
 let state = EMPTY;
 let loaded = false;
 const listeners = new Set();
@@ -152,6 +152,39 @@ export function registerStats(s, reg) {
   return { present, absent, markedToday, absentToday, daysMarked, edits, workers: workers.filter((w) => w.until == null || w.until >= TODAY).length, ready: missing === 0 };
 }
 
+/** Days the app flagged when the team supervisor marked them: the face check did not pass. */
+export const FACE_FLAGS = [
+  { register: "WR/2026-27/07/01/000360", worker: "W14-04", day: 2, what: "Face did not match (58%). Zainab Garba used the worker's PIN instead." },
+  { register: "WR/2026-27/07/01/000361", worker: "W15-03", day: 3, what: "No face check. Grace Bitrus marked this day without a photo." },
+];
+
+const dayKey = (reg, worker, day) => `${reg}|${worker}|${day}`;
+
+/**
+ * Everything that needs the proximity supervisor before a register can be approved:
+ * teams that have not submitted today, failed face checks, and today's absences to confirm.
+ * Items they have checked drop off. Not-submitted items stay until the team submits.
+ */
+export function issuesOf(s, reg) {
+  const out = [];
+  const st = registerStats(s, reg);
+  const workers = workersOf(s, reg);
+  const done = new Set(s.checked ?? []);
+  if (!st.markedToday)
+    out.push({ id: `ns|${reg.id}`, type: "missing", reg, reminded: (s.reminded ?? []).includes(reg.id) });
+  for (const f of FACE_FLAGS.filter((f) => f.register === reg.id)) {
+    const w = workers.find((x) => x.id === f.worker);
+    if (!w || done.has(dayKey(reg.id, w.id, f.day))) continue;
+    out.push({ id: dayKey(reg.id, w.id, f.day), type: "face", reg, worker: w, day: f.day, what: f.what, mark: markOf(s, reg, w, f.day) });
+  }
+  for (const w of workers) {
+    const m = markOf(s, reg, w, TODAY);
+    if (m.value !== "A" || done.has(dayKey(reg.id, w.id, TODAY))) continue;
+    out.push({ id: dayKey(reg.id, w.id, TODAY), type: "absent", reg, worker: w, day: TODAY, what: `Marked Absent by ${reg.marker} today.`, mark: m });
+  }
+  return out;
+}
+
 const nowStamp = () => new Date().toISOString();
 
 export const supervisorActions = {
@@ -213,6 +246,16 @@ export const supervisorActions = {
     attendanceActions.log(
       regs.map((r) => ({ action: "Register Approved", register: r.id, details: `${r.boundary}, ${r.team} approved for ${PERIOD.label}.`, user: SUPERVISOR.name, role: SUPERVISOR.role })),
     );
+  },
+  /** The supervisor has looked at a flagged day and kept or changed it. */
+  checkDay({ reg, worker, day }) {
+    const s = get();
+    save({ checked: [...new Set([...(s.checked ?? []), dayKey(reg.id, worker.id, day)])] });
+  },
+  remind(reg) {
+    const s = get();
+    save({ reminded: [...new Set([...(s.reminded ?? []), reg.id])] });
+    attendanceActions.log([{ action: "Reminder Sent", register: reg.id, details: `${reg.marker} reminded to submit today's attendance for ${reg.boundary}, ${reg.team}.`, user: SUPERVISOR.name, role: SUPERVISOR.role }]);
   },
   checkIn(method) {
     const s = get();

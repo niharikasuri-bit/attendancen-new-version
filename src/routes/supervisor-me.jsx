@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Clock, ScanFace } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { AboutBox, Stat, StatStrip, SupervisorNav, Toast } from "@/components/supervisor-ui";
+import { AboutBox, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
 import { DAYS, PERIOD, SESSION, SUPERVISOR, TODAY, ownDays, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
 
 // The proximity supervisor's own attendance. Kept apart from the registers they look after:
@@ -230,8 +230,7 @@ export default function SupervisorMe() {
   const present = days.filter((d) => d.rec).length;
   return (
     <AppShell>
-      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">
-        <SupervisorNav />
+      <SupervisorLayout>
         <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "My Attendance" }]} />
         <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">My Attendance</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -250,7 +249,7 @@ export default function SupervisorMe() {
             <MyAttendance store={store} />
           </section>
         </div>
-      </main>
+      </SupervisorLayout>
       <Toast text={toast} onClose={closeToast} />
     </AppShell>
   );

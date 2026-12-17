@@ -4,8 +4,9 @@ import { CircleAlert, CircleCheck, Download, Pencil, UserCog } from "lucide-reac
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FolderTabs, MarkChip, Stat, StatStrip, SupervisorNav, Toast } from "@/components/supervisor-ui";
-import { DAYS, EDIT_REASONS, PERIOD, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, markOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
+import { FolderTabs, MarkChip, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
+import { CheckDayDialog } from "@/components/check-day-dialog";
+import { DAYS, EDIT_REASONS, PERIOD, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, issuesOf, markOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
 import { downloadSimpleSheet } from "@/lib/templates";
 
 const th = "px-3 py-3 text-xs font-bold text-heading";
@@ -260,7 +261,7 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
         </label>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-left">
+        <table className="w-full min-w-[800px] border-collapse text-left">
           <caption className="sr-only">Attendance by worker and day. Select a marked day to change it.</caption>
           <thead>
             <tr className="bg-muted">
@@ -428,6 +429,7 @@ export default function SupervisorRegister() {
   const [tab, setTab] = useState("grid");
   const [cell, setCell] = useState(null);
   const [worker, setWorker] = useState(null);
+  const [check, setCheck] = useState(null);
   const [toast, setToast] = useState("");
   const closeToast = useCallback(() => setToast(""), []);
   const reg = SUP_REGISTERS.find((r) => r.id === registerId);
@@ -435,6 +437,7 @@ export default function SupervisorRegister() {
   const st = registerStats(store, reg);
   const status = statusOf(store, reg);
   const locked = status.state === "approved";
+  const toCheck = locked ? [] : issuesOf(store, reg).filter((i) => i.type !== "missing");
   const download = () => {
     const ws = workersOf(store, reg);
     const rows = ws.map((w) => [w.name, w.role, ...DAYS.map((d) => { const m = markOf(store, reg, w, d.n); return m.off ? "Not on register" : m.value ? label(m.value) : ""; }), w.notes.join("; ")]);
@@ -454,9 +457,8 @@ export default function SupervisorRegister() {
 
   return (
     <AppShell>
-      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">
-        <SupervisorNav />
-        <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Registers", to: "/supervisor" }, { label: "View Register" }]} />
+      <SupervisorLayout>
+        <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "My Work", to: "/supervisor" }, { label: "View Register" }]} />
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <h1 className="font-condensed text-3xl font-bold text-heading">
             {reg.boundary}, {reg.team}
@@ -488,6 +490,29 @@ export default function SupervisorRegister() {
           </div>
         )}
 
+        {toCheck.length > 0 && (
+          <section aria-labelledby="tocheck-h" className="mt-4 rounded-lg border border-[#F3D9A4] bg-[#FFF8E5] px-5 py-3">
+            <h2 id="tocheck-h" className="text-sm font-bold text-[#363636]">
+              {toCheck.length} {toCheck.length === 1 ? "day" : "days"} to check before you can approve this register
+            </h2>
+            <ul className="mt-2 grid gap-2">
+              {toCheck.map((it) => (
+                <li key={it.id} className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#363636]">
+                  <span>
+                    <b>
+                      {it.worker.name}, {DAYS[it.day - 1].date}
+                    </b>{" "}
+                    · {it.what}
+                  </span>
+                  <button type="button" onClick={() => setCheck(it)} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`} className={`${outlineButton} h-9`}>
+                    Check This Day
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="mt-4">
           <StatStrip>
             <Stat label="Workers" value={st.workers} />
@@ -506,8 +531,9 @@ export default function SupervisorRegister() {
           </div>
         </section>
         {cell && <EditDialog cell={cell} onClose={() => setCell(null)} onSaved={setToast} />}
+        {check && <CheckDayDialog item={check} onClose={() => setCheck(null)} onSaved={setToast} />}
         {worker && <WorkerDialog reg={reg} worker={worker} onClose={() => setWorker(null)} onSaved={setToast} />}
-      </main>
+      </SupervisorLayout>
       <Toast text={toast} onClose={closeToast} />
     </AppShell>
   );

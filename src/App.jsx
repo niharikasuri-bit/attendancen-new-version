@@ -21,7 +21,7 @@ import HelpCenter from "./routes/help-center";
 const TITLES = {
   "/": "Choose Your Role",
   "/campaign": "Campaign Setup",
-  "/supervisor": "Registers",
+  "/supervisor": "My Work",
   "/supervisor/me": "My Attendance",
   "/users": "User Management",
   "/users/new": "Add User",
