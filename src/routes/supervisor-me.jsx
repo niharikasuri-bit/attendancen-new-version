@@ -3,7 +3,7 @@ import { CircleCheck, Clock, ScanFace } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AboutBox, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
-import { DAYS, PERIOD, SESSION, SUPERVISOR, TODAY, ownDays, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
+import { DAYS, OWN_APPROVAL, PERIOD, PERIODS, SESSION, SUPERVISOR, TODAY, ownDays, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
 
 // The proximity supervisor's own attendance. Kept apart from the registers they look after:
 // they check in like everyone else, and their days are approved one level up, never by themselves.
@@ -118,7 +118,7 @@ function CheckInDialog({ open, onClose, onDone }) {
 /** Today's own attendance, always at the top: one line and one button. */
 function TodayBar({ store, onDone }) {
   const [open, setOpen] = useState(false);
-  const today = ownDays(store)[TODAY - 1].rec;
+  const today = ownDays(store).find((d) => d.n === TODAY)?.rec;
   const done = today?.out;
   return (
     <section
@@ -164,7 +164,7 @@ function TodayBar({ store, onDone }) {
 
 function MyAttendance({ store }) {
   const days = ownDays(store).filter((d) => !d.future);
-  const left = DAYS.length - days.length;
+  const left = PERIOD.days.length - days.length;
   return (
     <div className="grid gap-4">
       <AboutBox title="How you mark your own attendance">
@@ -217,6 +217,29 @@ function MyAttendance({ store }) {
         </table>
       </div>
       {left > 0 && <p className="text-sm text-muted-foreground">{left} more days in this period.</p>}
+      <div>
+        <h3 className="text-sm font-bold text-heading">Earlier periods</h3>
+        <ul className="mt-2 grid gap-2">
+          {PERIODS.filter((p) => p.state === "closed").map((p) => {
+            const done = ownDays(store, p).filter((d) => d.rec).length;
+            const ok = OWN_APPROVAL[p.k];
+            return (
+              <li key={p.k} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-4 py-3 text-sm">
+                <span>
+                  <b>{p.label}</b>, {p.from} - {p.to} · {done} of {p.days.length} days present
+                </span>
+                {ok ? (
+                  <span className="rounded-xs bg-[#F1FFF8] px-2 py-0.5 text-xs font-semibold text-[#00703C]">
+                    Approved by {ok.by} on {ok.at}
+                  </span>
+                ) : (
+                  <span className="rounded-xs bg-[#FFF8E5] px-2 py-0.5 text-xs font-semibold text-[#7A4D00]">Waiting for approval</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -228,6 +251,7 @@ export default function SupervisorMe() {
   const closeToast = useCallback(() => setToast(""), []);
   const days = ownDays(store);
   const present = days.filter((d) => d.rec).length;
+  const soFar = days.filter((d) => !d.future).length;
   return (
     <AppShell>
       <SupervisorLayout>
@@ -240,8 +264,8 @@ export default function SupervisorMe() {
           <TodayBar store={store} onDone={setToast} />
           <div>
             <StatStrip>
-              <Stat label="Days present" value={`${present} of ${TODAY}`} tone={present < TODAY ? "error" : undefined} />
-              <Stat label="Days left in the period" value={DAYS.length - TODAY} />
+              <Stat label="Days present" value={`${present} of ${soFar}`} tone={present < soFar ? "error" : undefined} />
+              <Stat label="Days left in the period" value={days.length - soFar} />
               <Stat label="Approved by" value={approver} />
             </StatStrip>
           </div>

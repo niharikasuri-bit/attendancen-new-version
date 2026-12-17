@@ -1,12 +1,12 @@
 import { useCallback, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { CircleAlert, CircleCheck, Download, Pencil, UserCog } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FolderTabs, MarkChip, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
-import { CheckDayDialog } from "@/components/check-day-dialog";
-import { DAYS, EDIT_REASONS, PERIOD, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, issuesOf, markOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
+import { CheckDayDialog, Evidence } from "@/components/check-day-dialog";
+import { DAYS, EDIT_REASONS, PERIOD, PERIODS, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, daysOf, issuesOf, markOf, periodOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
 import { downloadSimpleSheet } from "@/lib/templates";
 
 const th = "px-3 py-3 text-xs font-bold text-heading";
@@ -19,7 +19,7 @@ const label = (v) => (v === "P" ? "Present" : "Absent");
 const stamp = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** Change one worker's day. A reason is required; it goes to the change log and the Audit Log. */
+/** One worker's day: the evidence behind it, and (until approved) a change with a reason. */
 function EditDialog({ cell, onClose, onSaved }) {
   const [to, setTo] = useState(cell.value === "P" ? "A" : "P");
   const [reason, setReason] = useState("");
@@ -37,11 +37,19 @@ function EditDialog({ cell, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">Change Attendance</DialogTitle>
+        <DialogTitle className="font-condensed text-2xl font-bold text-heading">{cell.readOnly ? "Day Details" : "Change Attendance"}</DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
           {cell.worker.name}, {DAYS[cell.day - 1].date} 2026. Marked {label(cell.value)}
           {cell.edited ? " after an earlier change" : ` by ${cell.reg.marker}`}.
         </DialogDescription>
+        <Evidence reg={cell.reg} worker={cell.worker} day={cell.day} value={cell.value} />
+        {cell.readOnly ? (
+          <div className="mt-2 grid">
+            <button type="button" onClick={onClose} className={outlineButton}>
+              Close
+            </button>
+          </div>
+        ) : (
         <form onSubmit={save} className="mt-2 grid gap-4">
           <fieldset>
             <legend className="text-sm font-medium text-foreground">Change to</legend>
@@ -97,6 +105,7 @@ function EditDialog({ cell, onClose, onSaved }) {
             </button>
           </div>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -200,7 +209,7 @@ function WorkerDialog({ reg, worker, onClose, onSaved }) {
               <span className="text-[#B91900]">*</span>
             </label>
             <select id="from-day" value={from} onChange={(e) => setFrom(Number(e.target.value))} className={field}>
-              {DAYS.filter((d) => d.n > firstDay).map((d) => (
+              {daysOf(PERIOD).filter((d) => d.n > firstDay).map((d) => (
                 <option key={d.n} value={d.n}>
                   {d.date} 2026{d.n === TODAY ? " (today)" : ""}
                 </option>
@@ -244,16 +253,23 @@ function WorkerDialog({ reg, worker, onClose, onSaved }) {
   );
 }
 
-function Grid({ reg, store, onEdit, onWorker, locked }) {
+function Grid({ reg, store, period, onEdit, onWorker, locked }) {
+  const days = daysOf(period);
+  const workerEdits = !locked && period.state === "running";
   const [onlyAbsent, setOnlyAbsent] = useState(false);
   const rows = workersOf(store, reg)
-    .map((w) => ({ w, marks: DAYS.map((d) => ({ d, ...markOf(store, reg, w, d.n) })) }))
+    .filter((w) => days.some((d) => !markOf(store, reg, w, d.n).off))
+    .map((w) => ({ w, marks: days.map((d) => ({ d, ...markOf(store, reg, w, d.n) })) }))
     .filter((r) => !onlyAbsent || r.marks.some((m) => m.value === "A"));
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[#363636]">
-          {locked ? "This register is approved. Attendance and workers can no longer be changed." : "Select a day to change it. Use Change Worker to move, replace or de-enroll a worker. Every change needs a reason."}
+          {locked
+            ? "This register is approved for this period. Select a day to see what is behind it."
+            : workerEdits
+              ? "Select a day to see what is behind it, or change it. Use Change Worker to move, replace or de-enroll a worker. Every change needs a reason."
+              : `${period.label} has closed. Select a day to see what is behind it, or change it before you approve. Workers can only be changed in the running period.`}
         </p>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
           <input type="checkbox" checked={onlyAbsent} onChange={(e) => setOnlyAbsent(e.target.checked)} className="size-4 accent-[#C84C0E]" />
@@ -266,7 +282,7 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
           <thead>
             <tr className="bg-muted">
               <th scope="col" className={th}>Worker</th>
-              {DAYS.map((d) => (
+              {days.map((d) => (
                 <th key={d.n} scope="col" className={`${th} text-center ${d.n === TODAY ? "bg-[#FBEEE8]" : ""}`}>
                   {d.date}
                   {d.n === TODAY && <span className="block text-[11px] font-semibold text-primary">Today</span>}
@@ -278,7 +294,7 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={DAYS.length + 2} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                <td colSpan={days.length + 2} className="px-4 py-8 text-center text-sm text-muted-foreground">
                   No worker in this register has an absence.
                 </td>
               </tr>
@@ -293,7 +309,7 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
                       {n}
                     </span>
                   ))}
-                  {!locked && w.until == null && (
+                  {workerEdits && w.until == null && (
                     <button
                       type="button"
                       onClick={() => onWorker(w)}
@@ -311,23 +327,18 @@ function Grid({ reg, store, onEdit, onWorker, locked }) {
                         <span aria-hidden="true">—</span>
                         <span className="sr-only">Not on this register</span>
                       </span>
-                    ) : value && locked ? (
-                      <span title={label(value)} className={`inline-flex h-8 w-10 items-center justify-center rounded-sm text-sm font-bold ${value === "P" ? "bg-[#F1FFF8] text-[#00703C]" : "bg-[#FFF4F4] text-[#B91900]"}`}>
-                        <span aria-hidden="true">{value}</span>
-                        <span className="sr-only">{label(value)}</span>
-                      </span>
                     ) : value ? (
                       <button
                         type="button"
-                        onClick={() => onEdit({ reg, worker: w, day: d.n, value, edited })}
-                        aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. Change`}
+                        onClick={() => onEdit({ reg, worker: w, day: d.n, value, edited, readOnly: locked })}
+                        aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. ${locked ? "See details" : "See details or change"}`}
                         title={label(value)}
                         className={`group inline-flex h-8 w-10 items-center justify-center gap-0.5 rounded-sm text-sm font-bold hover:ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
                           value === "P" ? "bg-[#F1FFF8] text-[#00703C] hover:ring-[#00703C]" : "bg-[#FFF4F4] text-[#B91900] hover:ring-[#B91900]"
                         }`}
                       >
                         <span aria-hidden="true">{value}</span>
-                        <Pencil className={`size-3 ${edited ? "" : "hidden group-hover:inline group-focus-visible:inline"}`} aria-hidden="true" />
+                        {!locked && <Pencil className={`size-3 ${edited ? "" : "hidden group-hover:inline group-focus-visible:inline"}`} aria-hidden="true" />}
                       </button>
                     ) : (
                       <span className="text-xs text-muted-foreground">{d.n > TODAY ? "" : "Not marked"}</span>
@@ -425,6 +436,8 @@ function ChangeLog({ reg, store }) {
 
 export default function SupervisorRegister() {
   const { registerId } = useParams();
+  const [params] = useSearchParams();
+  const period = periodOf(params.get("period") ?? PERIOD.k);
   const store = useSupervisorStore();
   const [tab, setTab] = useState("grid");
   const [cell, setCell] = useState(null);
@@ -434,17 +447,19 @@ export default function SupervisorRegister() {
   const closeToast = useCallback(() => setToast(""), []);
   const reg = SUP_REGISTERS.find((r) => r.id === registerId);
   if (!reg) return <Navigate to="/supervisor" replace />;
-  const st = registerStats(store, reg);
-  const status = statusOf(store, reg);
+  const st = registerStats(store, reg, period);
+  const status = statusOf(store, reg, period);
+  const running = period.state === "running";
+  const days = daysOf(period);
   const locked = status.state === "approved";
-  const toCheck = locked ? [] : issuesOf(store, reg).filter((i) => i.type !== "missing");
+  const toCheck = locked ? [] : issuesOf(store, reg, period).filter((i) => i.type !== "missing");
   const download = () => {
     const ws = workersOf(store, reg);
-    const rows = ws.map((w) => [w.name, w.role, ...DAYS.map((d) => { const m = markOf(store, reg, w, d.n); return m.off ? "Not on register" : m.value ? label(m.value) : ""; }), w.notes.join("; ")]);
-    downloadSimpleSheet(`${reg.boundary}_${reg.team.replace(" ", "")}_${PERIOD.label.replace(" ", "")}.xlsx`, "Attendance", ["Worker", "Role", ...DAYS.map((d) => d.date), "Changes"], rows, {
+    const rows = ws.map((w) => [w.name, w.role, ...days.map((d) => { const m = markOf(store, reg, w, d.n); return m.off ? "Not on register" : m.value ? label(m.value) : ""; }), w.notes.join("; ")]);
+    downloadSimpleSheet(`${reg.boundary}_${reg.team.replace(" ", "")}_${period.label.replace(" ", "")}.xlsx`, "Attendance", ["Worker", "Role", ...days.map((d) => d.date), "Changes"], rows, {
       action: "Register Downloaded",
       register: reg.id,
-      details: `${reg.boundary}, ${reg.team} downloaded for ${PERIOD.label}.`,
+      details: `${reg.boundary}, ${reg.team} downloaded for ${period.label}.`,
       user: SUPERVISOR.name,
       role: SUPERVISOR.role,
     });
@@ -477,13 +492,34 @@ export default function SupervisorRegister() {
           ))}
         </div>
 
+        <nav aria-label="Billing period" className="mt-4 inline-flex rounded-md border border-border bg-card p-1">
+          {PERIODS.map((p) => {
+            const on = p.k === period.k;
+            const ap = statusOf(store, reg, p).state === "approved";
+            return (
+              <Link
+                key={p.k}
+                to={`?period=${p.k}`}
+                aria-current={on ? "page" : undefined}
+                className={`rounded-sm px-4 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? "bg-[#FBEEE8] font-bold text-[#A84009]" : "font-medium text-[#363636] hover:bg-muted"}`}
+              >
+                {p.label}, {p.from.slice(0, 6)} - {p.to.slice(0, 6)}
+                <span className="ml-2 text-xs font-normal text-muted-foreground">{ap ? "Approved" : p.state === "running" ? "Running" : "Closed"}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
         {status.state === "approved" && (
           <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#A8D5BC] bg-[#F1FFF8] px-5 py-3 text-sm text-[#363636]">
             <CircleCheck className="size-5 shrink-0 text-[#00703C]" aria-hidden="true" />
-            Approved by {status.by} for {PERIOD.label}. Attendance and workers on this register can no longer be changed.
+            <span>
+              Approved by {status.by} on {stamp(status.at)} for {period.label}. Attendance and workers for this period can no longer be changed.
+              {status.comment && <span className="block text-muted-foreground">Comment: {status.comment}</span>}
+            </span>
           </div>
         )}
-        {!st.markedToday && (
+        {running && !st.markedToday && (
           <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#F3C1BB] bg-[#FFF4F4] px-5 py-3 text-sm text-[#363636]">
             <CircleAlert className="size-5 shrink-0 text-[#B91900]" aria-hidden="true" />
             {reg.marker} has not submitted today's attendance ({DAYS[TODAY - 1].date}) for this team yet.
@@ -516,8 +552,8 @@ export default function SupervisorRegister() {
         <div className="mt-4">
           <StatStrip>
             <Stat label="Workers" value={st.workers} />
-            <Stat label="Days marked" value={`${st.daysMarked} of ${DAYS.length}`} />
-            <Stat label="Marked today" value={st.markedToday ? `${st.markedToday} of ${st.workers}` : "Not submitted"} tone={st.markedToday < st.workers ? "error" : undefined} />
+            <Stat label="Days marked" value={`${st.daysMarked} of ${days.length}`} />
+            {running && <Stat label="Marked today" value={st.markedToday ? `${st.markedToday} of ${st.workers}` : "Not submitted"} tone={st.markedToday < st.workers ? "error" : undefined} />}
             <Stat label="Present days" value={st.present} />
             <Stat label="Absent days" value={st.absent} />
             <Stat label="Your changes" value={st.edits} />
@@ -527,7 +563,7 @@ export default function SupervisorRegister() {
         <section className="mt-4 rounded-lg border border-border bg-card p-4">
           <FolderTabs tabs={tabs} active={tab} onChange={setTab} idPrefix="reg" />
           <div id="reg-panel" role="tabpanel" aria-labelledby={`reg-tab-${tab}`} className="rounded-b-lg rounded-tr-lg border border-border p-4">
-            {tab === "grid" ? <Grid reg={reg} store={store} onEdit={setCell} onWorker={setWorker} locked={locked} /> : <ChangeLog reg={reg} store={store} />}
+            {tab === "grid" ? <Grid reg={reg} store={store} period={period} onEdit={setCell} onWorker={setWorker} locked={locked} /> : <ChangeLog reg={reg} store={store} />}
           </div>
         </section>
         {cell && <EditDialog cell={cell} onClose={() => setCell(null)} onSaved={setToast} />}

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { CalendarCheck, CircleCheck, ClipboardList, UserRound, X } from "lucide-react";
-import { SUPERVISOR, PERIOD, SUP_REGISTERS, TODAY, issuesOf, ownDays, statusOf, useSupervisorStore } from "@/lib/supervisor-data";
+import { SUPERVISOR, PERIOD, PERIODS, SUP_REGISTERS, TODAY, issuesOf, ownDays, statusOf, useSupervisorStore } from "@/lib/supervisor-data";
 
 export function Stat({ label, value, tone }) {
   return (
@@ -137,8 +137,8 @@ export function Toast({ text, onClose }) {
  */
 function SupervisorSideNav() {
   const store = useSupervisorStore();
-  const open = SUP_REGISTERS.flatMap((r) => (statusOf(store, r).state === "approved" ? [] : issuesOf(store, r))).length;
-  const today = ownDays(store)[TODAY - 1].rec;
+  const open = PERIODS.flatMap((p) => SUP_REGISTERS.flatMap((r) => (statusOf(store, r, p).state === "approved" ? [] : issuesOf(store, r, p)))).length;
+  const today = ownDays(store).find((d) => d.n === TODAY)?.rec;
   const onMe = useLocation().pathname.includes("/supervisor/me");
   const link = ({ isActive }) =>
     `flex items-start gap-3 rounded-md border-l-[3px] px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
