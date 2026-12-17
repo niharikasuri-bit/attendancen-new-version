@@ -88,6 +88,7 @@ const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r
 /** "Same for all events" checkboxes, ticked by default, like "same as current address" on forms. */
 const SAME_LABEL = {
   who: "Use the same roles for all events",
+  marking: "Use the same verification for all events",
   sessions: "Use the same frequency for all events",
   record: "Use the same check-in and check-out times for all events",
 };
@@ -505,6 +506,13 @@ export default function CustomizeTemplate() {
   const [sharedLevels, setSharedLevels] = useState(() => first?.levels ?? []);
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
   const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode !== "different" ? first?.roles ?? [] : []));
+  // Verification: one set of answers for all events (ticked by default) or a row per event.
+  const MARK_KEYS = ["face", "sign", "faceMatch", "faceChecks", "faceGap", "faceFrom", "faceTo"];
+  const [markMode, setMarkMode] = useState(() => first?.markMode ?? "same");
+  const [sharedMark, setSharedMark] = useState(() => {
+    const base = newEventSetup();
+    return Object.fromEntries(MARK_KEYS.map((k) => [k, first?.markMode !== "different" && first?.[k] !== undefined ? first[k] : base[k]]));
+  });
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
   const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency, fullDay: first.fullDay ?? FULL_DAY[0] } : { frequency: "Once a day", fullDay: FULL_DAY[0] }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
@@ -520,11 +528,12 @@ export default function CustomizeTemplate() {
   const sameWhere = true;
   const sameRoles = single || rolesMode === "same";
   const sameFreq = single || freqMode === "same";
+  const sameMark = single || markMode === "same";
   // One marking window for all events only makes sense when every event has the same number of sessions.
   const sameRecord = single || (sameFreq && recordMode === "same");
   const setupOf = (name) => {
     const s = { ...newEventSetup(), ...setups[name] };
-    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
+    return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameMark ? sharedMark : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
   };
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
@@ -559,7 +568,7 @@ export default function CustomizeTemplate() {
         name: e.name,
         from: e.from,
         to: e.to,
-        setup: { ...s, scope: "all", some: [], whereMode: sameWhere ? "same" : "different", rolesMode: sameRoles ? "same" : "different", freqMode: sameFreq ? "same" : "different", recordMode: sameRecord ? "same" : "different", roleLevels, sessions },
+        setup: { ...s, scope: "all", some: [], whereMode: sameWhere ? "same" : "different", rolesMode: sameRoles ? "same" : "different", markMode: sameMark ? "same" : "different", freqMode: sameFreq ? "same" : "different", recordMode: sameRecord ? "same" : "different", roleLevels, sessions },
       };
     });
     const levels = levelOrder([...new Set(chosen.flatMap((c) => c.setup.levels))]);
@@ -696,6 +705,7 @@ export default function CustomizeTemplate() {
                       </button>
                     </div>
                   )}
+                  {!single && <SameCheckbox label={SAME_LABEL.marking} checked={markMode === "same"} onChange={(on) => setMarkMode(on ? "same" : "different")} />}
                   {(() => {
                     // Same layout as the check-in / check-out table: a Face check block, then a Signature block.
                     const cols = "130px auto minmax(0,1fr)";
@@ -718,22 +728,23 @@ export default function CustomizeTemplate() {
                             <span>Signature</span>
                           </div>
                         </div>
-                        {picked.map((e) => {
-                          const s = setupOf(e.name);
-                          const at = `for ${e.name}`;
+                        {(sameMark ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
+                          const s = e.shared ? { ...newEventSetup(), ...sharedMark } : setupOf(e.name);
+                          const at = e.shared ? "for all events" : `for ${e.name}`;
+                          const setMark = (patch) => (e.shared ? setSharedMark((x) => ({ ...x, ...patch })) : update(e.name, patch));
                           return (
                             <div key={e.name} className="grid items-stretch gap-x-4 border-t border-border px-4" style={{ gridTemplateColumns: cols }}>
                               <span className="self-center py-2.5 text-sm font-semibold text-foreground">{e.name}</span>
                               <div className={faceBlock}>
                                 {/* At least one check stays on: turning one off locks the other on. */}
-                                <Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} onChange={(face) => update(e.name, { face })} />
+                                <Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} onChange={(face) => setMark({ face })} />
                                 {s.face ? (
                                   <>
-                                    <DigitSelect label={`Match needed (%) ${at}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => update(e.name, { faceMatch })} />
-                                    <DigitSelect label={`Face checks a day ${at}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => update(e.name, { faceChecks })} />
-                                    <DigitSelect label={`Gap between face checks ${at}`} options={FACE_GAPS} value={s.faceGap} onChange={(faceGap) => update(e.name, { faceGap })} />
-                                    <DigitSelect label={`Face checks from ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => update(e.name, { faceFrom })} />
-                                    <DigitSelect label={`Face checks to ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => update(e.name, { faceTo })} />
+                                    <DigitSelect label={`Match needed (%) ${at}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => setMark({ faceMatch })} />
+                                    <DigitSelect label={`Face checks a day ${at}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => setMark({ faceChecks })} />
+                                    <DigitSelect label={`Gap between face checks ${at}`} options={FACE_GAPS} value={s.faceGap} onChange={(faceGap) => setMark({ faceGap })} />
+                                    <DigitSelect label={`Face checks from ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => setMark({ faceFrom })} />
+                                    <DigitSelect label={`Face checks to ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} />
                                     {/* PIN backup can't be changed: anyone whose face does not match can always use their PIN. */}
                                     <Switch label={`PIN backup ${at}, always on`} checked disabled text="Always on" onChange={() => {}} />
                                   </>
@@ -742,7 +753,7 @@ export default function CustomizeTemplate() {
                                 )}
                               </div>
                               <div className={signBlock}>
-                                <Switch label={`Signature ${at}`} checked={s.sign} locked={!s.face} onChange={(sign) => update(e.name, { sign })} />
+                                <Switch label={`Signature ${at}`} checked={s.sign} locked={!s.face} onChange={(sign) => setMark({ sign })} />
                               </div>
                             </div>
                           );
