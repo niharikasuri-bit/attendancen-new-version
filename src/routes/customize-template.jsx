@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronUp, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -512,10 +512,9 @@ export default function CustomizeTemplate() {
     ...saved.filter((x) => !CONSOLE_EVENTS.some((e) => e.name === x.name)).map((x) => ({ id: `custom-${x.name}`, name: x.name, picked: true, from: x.from, to: x.to, custom: true })),
   ]);
   const addEvent = () => setEvents((prev) => [...prev, { id: `custom-${Date.now()}`, name: "", picked: true, from: "", to: "", custom: true }]);
-  const removeEvent = (id) => setEvents((prev) => prev.filter((x) => x.id !== id));
-  // A named event needs a name that no other event has.
+  // An added event is dropped by unticking it. A ticked one needs a name that no other event has.
   const nameError = (e) => {
-    if (!e.custom) return "";
+    if (!e.custom || !e.picked) return "";
     const name = e.name.trim();
     if (!name) return "Enter a name for this event.";
     return events.some((x) => x.id !== e.id && x.name.trim().toLowerCase() === name.toLowerCase()) ? "An event with this name already exists." : "";
@@ -686,18 +685,7 @@ export default function CustomizeTemplate() {
                               <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">Not added to template</span>
                             </span>
                           )}
-                          {e.custom ? (
-                            <button
-                              type="button"
-                              onClick={() => removeEvent(e.id)}
-                              aria-label={`Remove ${e.name || "this event"}`}
-                              className="flex h-9 items-center gap-1.5 justify-self-start rounded-md px-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                            >
-                              <Trash2 className="size-4" aria-hidden="true" /> Remove
-                            </button>
-                          ) : (
-                            <span />
-                          )}
+                          <span />
                         </EventRow>
                       );
                     })}
