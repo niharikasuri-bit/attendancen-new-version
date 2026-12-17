@@ -95,6 +95,7 @@ const offeredRoles = (levels) => MICROPLAN_ROLES.filter((r) => levels.includes(r
 
 /** "Same for all events" checkboxes, ticked by default, like "same as current address" on forms. */
 const SAME_LABEL = {
+  where: "Use the same boundary levels for all events",
   who: "Use the same roles for all events",
   marking: "Use the same verification for all events",
   sessions: "Use the same frequency for all events",
@@ -529,7 +530,8 @@ export default function CustomizeTemplate() {
   const [pinInfoOpen, setPinInfoOpen] = useState(true);
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
   // Boundary levels are asked once for the whole template: every register covers one boundary, or a group of boundaries, at these levels.
-  const [sharedLevels, setSharedLevels] = useState(() => first?.levels ?? []);
+  const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? "same");
+  const [sharedLevels, setSharedLevels] = useState(() => (first?.whereMode !== "different" ? first?.levels ?? [] : []));
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
   const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode !== "different" ? first?.roles ?? [] : []));
   // Verification: one set of answers for all events (ticked by default) or a row per event.
@@ -551,7 +553,7 @@ export default function CustomizeTemplate() {
   const single = picked.length < 2;
   // Boundary levels are one answer for all events. Roles come from those levels, so they can be the same
   // for every event (ticked by default) or set per event.
-  const sameWhere = true;
+  const sameWhere = single || whereMode === "same";
   const sameRoles = single || rolesMode === "same";
   const sameFreq = single || freqMode === "same";
   const sameMark = single || markMode === "same";
@@ -561,6 +563,8 @@ export default function CustomizeTemplate() {
     const s = { ...newEventSetup(), ...setups[name] };
     return { ...s, ...(sameWhere ? { levels: sharedLevels } : {}), ...(sameRoles ? { roles: sharedRoles } : {}), ...(sameMark ? sharedMark : {}), ...(sameFreq ? shared : {}), ...(sameRecord ? sharedTimes : {}) };
   };
+  // Levels any picked event uses: the roles shared by all events can come from any of them.
+  const allLevels = sameWhere ? sharedLevels : levelOrder([...new Set(picked.flatMap((e) => setupOf(e.name).levels))]);
   const update = (name, patch) => setSetups((prev) => ({ ...prev, [name]: { ...newEventSetup(), ...prev[name], ...patch } }));
 
   // With one marking window for all events, ask for as many windows as the most sessions any event has.
@@ -617,7 +621,7 @@ export default function CustomizeTemplate() {
           }),
         ),
       );
-      setSharedRoles((roles) => roles.filter((r) => sharedLevels.includes(MICROPLAN_ROLES.find((x) => x.name === r).level)));
+      setSharedRoles((roles) => roles.filter((r) => allLevels.includes(MICROPLAN_ROLES.find((x) => x.name === r).level)));
     }
     setStepIndex((i) => i + 1);
   };
@@ -710,12 +714,32 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the levels where a supervisor marks attendance for their workers.</p>
-                  {/* One answer for every event, so a single field instead of a table. */}
-                  <Field label="Boundary Level" required tip={BoundaryTip}>
-                    <div className="w-[360px] max-w-full">
-                      <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
+                  {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
+                  {sameWhere ? (
+                    // One answer for every event, so a single field instead of a table.
+                    <Field label="Boundary Level" required tip={BoundaryTip}>
+                      <div className="w-[360px] max-w-full">
+                        <MultiSelect label="Boundary levels" placeholder="Select boundary levels..." options={levelOptions} selected={sharedLevels} onChange={setSharedLevels} />
+                      </div>
+                    </Field>
+                  ) : (
+                    <div>
+                      <EventTable columns={["Event", req("Boundary Levels")]} template="260px 360px">
+                        {picked.map((e) => (
+                          <EventRow key={e.name} template="260px 360px">
+                            <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
+                            <MultiSelect
+                              label={`Boundary levels for ${e.name}`}
+                              placeholder="Select boundary levels..."
+                              options={levelOptions}
+                              selected={setupOf(e.name).levels}
+                              onChange={(levels) => update(e.name, { levels: levelOrder(levels) })}
+                            />
+                          </EventRow>
+                        ))}
+                      </EventTable>
                     </div>
-                  </Field>
+                  )}
                 </>
               )}
 
@@ -727,7 +751,7 @@ export default function CustomizeTemplate() {
                   <div>
                     <EventTable columns={["Event", req("Roles")]} template="260px 360px">
                       {(sameRoles ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
-                        const levels = e.shared ? sharedLevels : setupOf(e.name).levels;
+                        const levels = e.shared ? allLevels : setupOf(e.name).levels;
                         return (
                           <EventRow key={e.name} template="260px 360px">
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
