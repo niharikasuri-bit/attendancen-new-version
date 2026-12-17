@@ -558,6 +558,8 @@ export default function CustomizeTemplate() {
     const picks = deepestPicks();
     return picks.length > 0 && picks.every((p) => have.has(`${p.level}|${p.name}`));
   };
+  const whereRows = sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
+  const selectedCount = (areas) => AREA_LEVELS.reduce((n, l) => n + (areas?.[l]?.length ?? 0), 0);
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -723,7 +725,7 @@ export default function CustomizeTemplate() {
                         </span>
                       ))}
                     </div>
-                    {(sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked).map((e) => {
+                    {whereRows.map((e) => {
                       const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
                       const pick = (level, list) => {
                         const next = setArea(areas, level, list);
@@ -731,7 +733,10 @@ export default function CustomizeTemplate() {
                       };
                       return (
                         <div key={e.name} className="grid border-t border-border" style={{ gridTemplateColumns: WHERE_COLS }}>
-                          <span className="self-center px-4 py-2 text-sm font-semibold text-foreground">{e.name}</span>
+                          <span className="self-center px-4 py-2 text-sm font-semibold text-foreground">
+                            {e.name}
+                            {whereRows.length > 1 && <span className="block text-xs font-normal text-[#505A5F]">{selectedCount(areas)} selected</span>}
+                          </span>
                           {AREA_LEVELS.map((l, i) => {
                             const open = areaOpen(l, areas);
                             const options = open ? areaOptions(l, areas) : [];
@@ -752,6 +757,18 @@ export default function CustomizeTemplate() {
                         </div>
                       );
                     })}
+                    {/* Total picked, broken down by level. */}
+                    <div className="grid rounded-b-md border-t border-border bg-muted text-sm" style={{ gridTemplateColumns: WHERE_COLS }} aria-live="polite">
+                      <span className="px-4 py-2.5 font-bold text-heading">Total selected: {whereRows.reduce((n, e) => n + selectedCount(e.shared ? sharedAreas : setupOf(e.name).areas), 0)}</span>
+                      {AREA_LEVELS.map((l) => {
+                        const n = whereRows.reduce((sum, e) => sum + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0);
+                        return (
+                          <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5 text-foreground">
+                            {n ? countOf(n, l) : "None"}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 </>
               )}
