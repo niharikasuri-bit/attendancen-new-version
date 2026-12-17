@@ -122,19 +122,19 @@ export function UserManagement() {
           </StatStrip>
         </div>
 
-        <section aria-label="Users" className="mt-4 rounded-lg border border-border bg-card p-4">
-          <div className="flex flex-wrap items-end gap-4">
+        {/* Filters in their own box, as on Manage Attendance Register; they apply as you choose. */}
+        <form role="search" aria-label="Filter users" onSubmit={(e) => e.preventDefault()} className="mt-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card px-5 py-4">
             <div className="w-72">
-              <label htmlFor={ids.q} className="text-sm font-medium text-foreground">
+              <label htmlFor={ids.q} className="block text-xs font-medium text-foreground">
                 Search by name, mobile number or user ID
               </label>
               <div className="relative">
-                <input id={ids.q} type="search" value={query} onChange={set(setQuery)} className={`${fieldClass} pr-9`} />
-                <Search className="pointer-events-none absolute right-3 top-1/2 mt-0.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 mt-0.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <input id={ids.q} type="search" value={query} onChange={set(setQuery)} placeholder="Search users" className={`${fieldClass} pl-9`} />
               </div>
             </div>
             <div className="w-56">
-              <label htmlFor={ids.role} className="text-sm font-medium text-foreground">
+              <label htmlFor={ids.role} className="block text-xs font-medium text-foreground">
                 Role
               </label>
               <Dropdown id={ids.role} value={role} onChange={set(setRole)} >
@@ -145,7 +145,7 @@ export function UserManagement() {
               </Dropdown>
             </div>
             <div className="w-44">
-              <label htmlFor={ids.level} className="text-sm font-medium text-foreground">
+              <label htmlFor={ids.level} className="block text-xs font-medium text-foreground">
                 Boundary level
               </label>
               <Dropdown id={ids.level} value={level} onChange={set(setLevel)} >
@@ -156,7 +156,7 @@ export function UserManagement() {
               </Dropdown>
             </div>
             <div className="w-40">
-              <label htmlFor={ids.status} className="text-sm font-medium text-foreground">
+              <label htmlFor={ids.status} className="block text-xs font-medium text-foreground">
                 Status
               </label>
               <Dropdown id={ids.status} value={status} onChange={set(setStatus)} >
@@ -168,6 +168,7 @@ export function UserManagement() {
             <button
               type="button"
               disabled={!filtered}
+              style={{ marginLeft: "auto" }}
               onClick={() => {
                 setQuery("");
                 setRole("");
@@ -179,13 +180,16 @@ export function UserManagement() {
             >
               Clear Search
             </button>
-          </div>
+        </form>
 
-          <p role="status" className="mt-4 text-sm text-muted-foreground">
-            {filtered ? `${list.length} of ${users.length} users match` : `${users.length} users`}
-          </p>
+        <section aria-label="Users" className="mt-4 rounded-lg border border-border bg-card">
+          <div className="flex min-h-12 items-center px-4 py-2">
+            <p role="status" className="text-sm text-muted-foreground">
+              {filtered ? `Showing ${list.length} of ${users.length} users` : `${users.length} users`}
+            </p>
+          </div>
           {rows.length ? (
-            <div className="mt-2 overflow-x-auto">
+            <div className="overflow-x-auto">
               <table className="w-full min-w-[960px] border-collapse text-left">
                 <caption className="sr-only">Users in HRMS</caption>
                 <thead>
@@ -223,14 +227,14 @@ export function UserManagement() {
               </table>
             </div>
           ) : (
-            <div className="mt-2 grid justify-items-center gap-2 rounded-md border border-dashed border-[#B1B4B6] px-4 py-10 text-center">
+            <div className="mx-4 mb-4 grid justify-items-center gap-2 rounded-md border border-dashed border-[#B1B4B6] px-4 py-10 text-center">
               <Users className="size-8 text-muted-foreground" aria-hidden="true" />
               <p className="text-sm font-medium text-foreground">No users match your search</p>
               <p className="text-sm text-muted-foreground">Check the spelling, or change the filters.</p>
             </div>
           )}
           {list.length > PAGE_SIZE && (
-            <nav aria-label="Pages" className="mt-3 flex items-center justify-end gap-3 text-sm text-foreground">
+            <nav aria-label="Pages" className="flex items-center justify-end gap-3 border-t border-border px-4 py-2 text-sm text-foreground">
               <span>
                 {at * PAGE_SIZE + 1}–{Math.min((at + 1) * PAGE_SIZE, list.length)} of {list.length}
               </span>
