@@ -27,20 +27,26 @@ const CONSOLE_EVENTS = [
   { name: "Training", from: "2026-06-26", to: "2026-06-28" },
   { name: "Independent monitoring", from: "2026-07-03", to: "2026-07-05" },
   { name: "LQAS", from: "2026-07-08", to: "2026-07-09" },
-  { name: "Warehouse", from: "", to: "" },
 ];
 
-/** Roles from the microplan, each already assigned to a boundary level there. */
+/** System roles (the same list as the User Role dropdown in the user mapping file), each assigned to a boundary level in the microplan. */
 const MICROPLAN_ROLES = [
-  { name: "Distributor", people: 188, level: "Settlement" },
-  { name: "Social mobiliser", people: 46, level: "Settlement" },
-  { name: "Recorder", people: 24, level: "Settlement" },
-  { name: "Field support", people: 24, level: "Settlement" },
-  { name: "Warehouse staff", people: 6, level: "Settlement" },
-  { name: "Team supervisor", people: 18, level: "Ward" },
-  { name: "Ward supervisor", people: 6, level: "LGA" },
-  { name: "LGA supervisor", people: 1, level: "LGA" },
-  { name: "State officer", people: 1, level: "State" },
+  { name: "DISTRIBUTOR", people: 188, level: "Settlement" },
+  { name: "TRANSIT_POST_VACCINATOR", people: 20, level: "Settlement" },
+  { name: "REGISTRAR", people: 24, level: "Settlement" },
+  { name: "HEALTH_FACILITY_WORKER", people: 30, level: "Settlement" },
+  { name: "WAREHOUSE_MANAGER", people: 6, level: "Settlement" },
+  { name: "NATIONAL_SUPERVISOR", people: 1, level: "State" },
+  { name: "DISTRICT_SUPERVISOR", people: 6, level: "LGA" },
+  { name: "TEAM_SUPERVISOR", people: 18, level: "Ward" },
+  { name: "PROVINCIAL_SUPERVISOR", people: 1, level: "State" },
+  { name: "DASHBOARD_VIEWER", people: 2, level: "State" },
+  { name: "PROXIMITY_SUPERVISOR", people: 14, level: "Ward" },
+  { name: "CAMPAIGN_SUPERVISOR", people: 6, level: "LGA" },
+  { name: "PAYMENT_EDITOR", people: 2, level: "State" },
+  { name: "PAYMENT_REVIEWER", people: 2, level: "State" },
+  { name: "PAYMENT_APPROVER", people: 1, level: "State" },
+  { name: "FIELD_SUPPORT", people: 24, level: "Settlement" },
 ];
 
 /** One screen per step; every screen covers all events at once. */
