@@ -65,7 +65,7 @@ function seedMark(reg, worker, day) {
 }
 
 const KEY = "attendanceNewVersionSupervisor";
-const EMPTY = { edits: [], own: {}, log: [] };
+const EMPTY = { edits: [], own: {}, log: [], roster: [], status: {} };
 let state = EMPTY;
 let loaded = false;
 const listeners = new Set();
@@ -92,8 +92,41 @@ function save(patch) {
 const get = () => (load(), state);
 export const useSupervisorStore = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), get, () => EMPTY);
 
+export const WORKER_REASONS = ["Worker left the campaign", "Worker was mapped to the wrong register", "Worker never came", "Worker is ill", "Other"];
+
+/**
+ * The workers on a register now, after the supervisor's moves, replacements and de-enrollments.
+ * Each worker carries the days they are on this register: from (first day) and until (last day, or null).
+ * Days outside that range are not marked here; days already worked stay where they were worked.
+ */
+export function workersOf(s, reg) {
+  let list = reg.workers.map((w) => ({ ...w, from: 1, until: null, notes: [] }));
+  for (const c of s.roster ?? []) {
+    const end = (id, text) => {
+      list = list.map((w) => (w.id === id ? { ...w, until: c.from - 1, notes: [...w.notes, text] } : w));
+    };
+    if (c.register === reg.id) {
+      if (c.type === "move") end(c.worker.id, `Moved to ${c.toLabel} from ${DAYS[c.from - 1].date}`);
+      if (c.type === "deenrol") end(c.worker.id, `De-enrolled from ${DAYS[c.from - 1].date}`);
+      if (c.type === "replace") {
+        end(c.worker.id, `Replaced by ${c.newWorker.name} from ${DAYS[c.from - 1].date}`);
+        list.push({ ...c.newWorker, from: c.from, until: null, notes: [`Replaces ${c.worker.name} from ${DAYS[c.from - 1].date}`] });
+      }
+    }
+    if (c.type === "move" && c.to === reg.id)
+      list.push({ ...c.worker, from: c.from, until: null, notes: [`Moved from ${c.fromLabel} from ${DAYS[c.from - 1].date}`] });
+  }
+  return list;
+}
+
+const onRegister = (worker, day) => day >= (worker.from ?? 1) && (worker.until == null || day <= worker.until);
+
+/** Register status for the period: In review (default), Returned with a comment, or Approved. */
+export const statusOf = (s, reg) => s.status?.[reg.id] ?? { state: "review" };
+
 /** The mark that stands now: the latest edit, or the team supervisor's original mark. */
 export function markOf(s, reg, worker, day) {
+  if (!onRegister(worker, day)) return { value: null, original: null, edited: false, off: true };
   const edit = s.edits.find((e) => e.register === reg.id && e.worker === worker.id && e.day === day);
   return { value: edit ? edit.to : seedMark(reg, worker, day), original: seedMark(reg, worker, day), edited: !!edit };
 }
@@ -103,17 +136,20 @@ export function registerStats(s, reg) {
   let absent = 0;
   let markedToday = 0;
   let absentToday = 0;
-  for (const w of reg.workers)
+  const workers = workersOf(s, reg);
+  let missing = 0;
+  for (const w of workers)
     for (const d of DAYS) {
+      if (d.n <= TODAY && onRegister(w, d.n) && !markOf(s, reg, w, d.n).value) missing++;
       const m = markOf(s, reg, w, d.n).value;
       if (m === "P") present++;
       if (m === "A") absent++;
       if (d.n === TODAY && m) markedToday++;
       if (d.n === TODAY && m === "A") absentToday++;
     }
-  const daysMarked = DAYS.filter((d) => reg.workers.some((w) => markOf(s, reg, w, d.n).value)).length;
-  const edits = s.edits.filter((e) => e.register === reg.id).length;
-  return { present, absent, markedToday, absentToday, daysMarked, edits };
+  const daysMarked = DAYS.filter((d) => workers.some((w) => markOf(s, reg, w, d.n).value)).length;
+  const edits = s.edits.filter((e) => e.register === reg.id).length + (s.roster ?? []).filter((c) => c.register === reg.id).length;
+  return { present, absent, markedToday, absentToday, daysMarked, edits, workers: workers.filter((w) => w.until == null || w.until >= TODAY).length, ready: missing === 0 };
 }
 
 const nowStamp = () => new Date().toISOString();
@@ -136,6 +172,57 @@ export const supervisorActions = {
         role: SUPERVISOR.role,
       },
     ]);
+  },
+  /** Move, replace or de-enroll a worker from a day. type: move | replace | deenrol. */
+  changeWorker({ reg, worker, type, from, to, newName, reason, note }) {
+    const s = get();
+    const target = SUP_REGISTERS.find((r) => r.id === to);
+    const regLabel = (r) => `${r.boundary}, ${r.team}`;
+    const entry = {
+      id: `ro-${Date.now().toString(36)}`,
+      register: reg.id,
+      type,
+      worker: { id: worker.id, name: worker.name, role: worker.role },
+      from,
+      reason,
+      note,
+      by: SUPERVISOR.name,
+      at: nowStamp(),
+      ...(type === "move" && { to, toLabel: regLabel(target), fromLabel: regLabel(reg) }),
+      ...(type === "replace" && { newWorker: { id: `${worker.id}-R${(s.roster ?? []).length + 1}`, name: newName, role: worker.role } }),
+    };
+    const what =
+      type === "move" ? `${worker.name} moved to ${regLabel(target)}` : type === "replace" ? `${worker.name} replaced by ${newName}` : `${worker.name} de-enrolled`;
+    save({ roster: [...(s.roster ?? []), entry] });
+    attendanceActions.log([
+      {
+        action: type === "move" ? "User Moved" : type === "replace" ? "User Replaced" : "User Removed",
+        register: reg.id,
+        details: `${what} from ${DAYS[from - 1].date}. Days before stay with the worker who worked them. Reason: ${reason}${note ? ` (${note})` : ""}`,
+        user: SUPERVISOR.name,
+        role: SUPERVISOR.role,
+      },
+    ]);
+  },
+  /** Approve registers for the period. Once approved, attendance and workers can no longer be changed. */
+  approve(regs) {
+    const s = get();
+    const status = { ...s.status };
+    for (const r of regs) status[r.id] = { state: "approved", by: SUPERVISOR.name, at: nowStamp() };
+    save({ status });
+    attendanceActions.log(
+      regs.map((r) => ({ action: "Register Approved", register: r.id, details: `${r.boundary}, ${r.team} approved for ${PERIOD.label}.`, user: SUPERVISOR.name, role: SUPERVISOR.role })),
+    );
+  },
+  /** Send registers back to their team supervisors with a comment. Marking reopens on those registers. */
+  returnRegisters(regs, comment) {
+    const s = get();
+    const status = { ...s.status };
+    for (const r of regs) status[r.id] = { state: "returned", comment, by: SUPERVISOR.name, at: nowStamp() };
+    save({ status });
+    attendanceActions.log(
+      regs.map((r) => ({ action: "Register Returned", register: r.id, details: `${r.boundary}, ${r.team} returned to ${r.marker}. Comment: ${comment}`, user: SUPERVISOR.name, role: SUPERVISOR.role })),
+    );
   },
   checkIn(method) {
     const s = get();
