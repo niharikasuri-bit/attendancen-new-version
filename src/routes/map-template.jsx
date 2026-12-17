@@ -346,7 +346,7 @@ export default function MapTemplate() {
                               onChange={(ev) => setEventDates((d) => ({ ...d, [e.name]: ev.target.value }))}
                               aria-invalid={!!eventError(e) || undefined}
                               aria-describedby={eventError(e) ? `date-error-${e.name}` : undefined}
-                              className={`h-10 w-[200px] rounded border bg-card px-3 text-sm text-foreground ${eventError(e) ? "border-[#B91900]" : "border-[#505A5F]"}`}
+                              className={`h-10 w-full rounded border bg-card px-3 text-sm text-foreground ${eventError(e) ? "border-[#B91900]" : "border-[#505A5F]"}`}
                             />
                             {eventError(e) && (
                               <p id={`date-error-${e.name}`} className="mt-1 text-xs font-semibold text-[#B91900]">
