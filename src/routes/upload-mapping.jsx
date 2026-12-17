@@ -49,7 +49,7 @@ export default function UploadMapping() {
       check={checkUserMappingTemplate}
       describeCheck={describeMappingCheck}
       resultHint="how many users are mapped"
-      backTo="/attendance/map-summary"
+      backTo={fromRegister ? `/attendance/map-template?register=${fromRegister}` : "/attendance/map-summary"}
       showGeneratedModal
       generatedModal={{
         title: "User Mapping Template Generated",

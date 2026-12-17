@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Loader, usePageLoading } from "@/components/loader";
+import { Loader, useOverlayLoader, usePageLoading } from "@/components/loader";
 import { ChevronLeft, Info, Search, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
@@ -201,6 +201,9 @@ export default function MapTemplate() {
 
   // `?step=N` means we came back from the review page: restore the saved choices.
   const stepParam = params.get("step");
+  // Opened from View Register for one register: only the Dates step, then the template is generated.
+  const single = params.get("register");
+  const withLoader = useOverlayLoader();
   const resuming = stepParam !== null;
   const saved = resuming ? getState().mappingOptions : null;
 
@@ -230,7 +233,8 @@ export default function MapTemplate() {
   const [noticeOpen, setNoticeOpen] = useState(true);
 
   const loading = usePageLoading();
-  const [step, setStep] = useState(() => Math.min(Math.max(Number(stepParam) || 0, 0), LAST_STEP));
+  const [step, setStep] = useState(() => (single ? 1 : Math.min(Math.max(Number(stepParam) || 0, 0), LAST_STEP)));
+  const singleRegister = single ? registers.find((r) => r.id === single) : null;
   // Older saved choices used "Set per user" for the per-user option.
   // Enrollment dates follow the events of the selected registers. Users who start later get their own date in the file.
   const events = useMemo(() => eventsOf(registers.filter((r) => selected.includes(r.id))), [registers, selected]);
@@ -248,14 +252,15 @@ export default function MapTemplate() {
   const canContinue = step === 0 ? selected.length > 0 : step === 1 ? datesValid : true;
 
   const next = () => {
-    if (step === 0) attendanceActions.setMappingRegisters(selected);
-    if (step < LAST_STEP) return setStep((s) => s + 1);
+    if (step === 0 || single) attendanceActions.setMappingRegisters(selected);
+    if (!single && step < LAST_STEP) return setStep((s) => s + 1);
     attendanceActions.setMappingOptions({
       enrollment: PER_EVENT,
       enrollmentDate: oneDate,
       eventDates: Object.fromEntries(events.filter((e) => modeOf(e) === SAME_FOR_USERS).map((e) => [e.name, dateOf(e)])),
       eventModes: Object.fromEntries(events.map((e) => [e.name, modeOf(e)])),
     });
+    if (single) return void withLoader("Generating your user mapping template…", null, 1800).then(() => navigate(`/attendance/upload-mapping?register=${single}`));
     navigate("/attendance/map-summary");
   };
 
@@ -264,18 +269,25 @@ export default function MapTemplate() {
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
         <div className="w-full">
           <Breadcrumb
-            items={[{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Customize your User Mapping Template" }]}
+            items={[
+              { label: "Home", to: "/campaign" },
+              { label: "Attendance Setup & Management", to: "/attendance" },
+              ...(single ? [{ label: "View Register", to: `/attendance/registers/${single}?from=manage` }] : []),
+              { label: "Customize your User Mapping Template" },
+            ]}
           />
           <div className="mt-3">
             <div className="min-w-0">
               <h1 className="font-condensed text-3xl font-bold text-heading">Customize your User Mapping Template</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Set up the template by choosing which registers it covers and from when attendance is marked.
+                {single
+                  ? `Set from when attendance is marked for the users of ${[singleRegister?.name, singleRegister?.boundaryName].filter(Boolean).join(", ") || "this register"}.`
+                  : "Set up the template by choosing which registers it covers and from when attendance is marked."}
               </p>
             </div>
           </div>
 
-          <Stepper steps={MAP_STEPS} current={step} onSelect={setStep} />
+          {!single && <Stepper steps={MAP_STEPS} current={step} onSelect={setStep} />}
 
           <div className="mt-5">
             <div className="rounded-lg border border-border bg-card px-8 py-6">
@@ -419,7 +431,11 @@ export default function MapTemplate() {
       </main>
 
       <FlowFooter>
-        {step > 0 ? (
+        {single ? (
+          <Link to={`/attendance/registers/${single}?from=manage`} className={backButtonClass}>
+            <ChevronLeft className="size-4" /> Back
+          </Link>
+        ) : step > 0 ? (
           <button onClick={() => setStep((s) => s - 1)} className={backButtonClass}>
             <ChevronLeft className="size-4" /> Back
           </button>
@@ -429,7 +445,7 @@ export default function MapTemplate() {
           </Link>
         )}
         <button disabled={!canContinue} onClick={next} className={primaryButtonClass}>
-          {step === LAST_STEP ? "Review Template" : "Next"}
+          {single ? "Generate Template" : step === LAST_STEP ? "Review Template" : "Next"}
         </button>
       </FlowFooter>
     </AppShell>
