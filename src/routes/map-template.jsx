@@ -390,7 +390,7 @@ export default function MapTemplate() {
               <>
                 <h2 className="text-2xl font-bold text-heading">Which users work in the same team?</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  A team code groups users who work together. Give users in the same team the same Team Code on the Frontline Workers tab of the template. You can leave it blank.
+                  Users with the same team code work together in one team.
                 </p>
                 {teamInfoOpen && (
                   <div className="relative mt-4">
@@ -398,7 +398,7 @@ export default function MapTemplate() {
                       variant="default"
                       label="Info"
                       style={{ maxWidth: "none" }}
-                      text="Users with the same Team Code are in the same team. For example, give Amina and Musa the code 1 and Fatima the code 2 to make two teams. Add Team Codes on the Frontline Workers tab of the template. You can leave it blank."
+                      text="Add a Team Code for each user on the Frontline Workers tab of the template. For example, give Amina and Musa 1, and Fatima 2. You can leave it blank."
                       textStyle={{ color: "#363636", paddingRight: "2rem" }}
                     />
                     <button
