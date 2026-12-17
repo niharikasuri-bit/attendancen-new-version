@@ -173,7 +173,7 @@ export default function ManageRegisters() {
   return (
     <AppShell>
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">
-        <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Manage Registers" }]} />
+        <Breadcrumb items={[{ label: "Home", to: "/campaign" }, { label: "Manage Registers" }]} />
 
         <div className="mt-3 flex items-start justify-between gap-6">
           <div className="min-w-0 flex-1">

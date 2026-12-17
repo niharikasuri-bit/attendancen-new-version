@@ -264,7 +264,7 @@ export default function MapTemplate() {
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
         <div className="w-full">
           <Breadcrumb
-            items={[{ label: "Home", to: "/" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Customize your User Mapping Template" }]}
+            items={[{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Customize your User Mapping Template" }]}
           />
           <div className="mt-3">
             <div className="min-w-0">

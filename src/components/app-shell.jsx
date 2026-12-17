@@ -65,7 +65,7 @@ export function AppShell({ children }) {
       <header className="flex h-14 items-center justify-between border-b border-border bg-topbar px-4">
         <div className="flex items-center gap-3">
           <div className="flex size-8 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-accent">HCM</div>
-          <Link to="/" className="text-[15px] font-bold tracking-tight text-foreground hover:opacity-80">
+          <Link to="/campaign" className="text-[15px] font-bold tracking-tight text-foreground hover:opacity-80">
             DIGIT HCM
           </Link>
         </div>

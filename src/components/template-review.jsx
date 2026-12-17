@@ -43,7 +43,7 @@ export function TemplateReview({ crumb, templateName, workbook, guide, groups, b
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
         <Breadcrumb
           items={[
-            { label: "Home", to: "/" },
+            { label: "Home", to: "/campaign" },
             { label: "Attendance Setup & Management", to: "/attendance" },
             { label: crumb, to: backTo },
             { label: "Template Preview" },

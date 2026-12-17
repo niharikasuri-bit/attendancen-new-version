@@ -99,7 +99,7 @@ export default function ViewRegister() {
         <div className="flex w-full flex-col gap-4">
           <Breadcrumb
             items={[
-              { label: "Home", to: "/" },
+              { label: "Home", to: "/campaign" },
               { label: "Attendance Setup & Management", to: "/attendance" },
               { label: origin.label, to: origin.to },
               { label: "View Register" },

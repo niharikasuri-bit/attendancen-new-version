@@ -622,7 +622,7 @@ export default function CustomizeTemplate() {
         <div className="w-full">
           <Breadcrumb
             items={[
-              { label: "Home", to: "/" },
+              { label: "Home", to: "/campaign" },
               { label: "Attendance Setup & Management", to: "/attendance" },
               { label: "Customize your Attendance Register Template" },
             ]}

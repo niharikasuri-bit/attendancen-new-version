@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import CampaignSetup from "./routes/campaign-setup";
+import RoleSelect from "./routes/role-select";
 import AttendanceHome from "./routes/attendance-home";
 import CustomizeTemplate from "./routes/customize-template";
 import RegisterSummary from "./routes/register-summary";
@@ -14,7 +15,8 @@ import AuditLog from "./routes/audit-log";
 import HelpCenter from "./routes/help-center";
 
 const TITLES = {
-  "/": "Campaign Setup",
+  "/": "Choose Your Role",
+  "/campaign": "Campaign Setup",
   "/attendance": "Attendance Setup & Management",
   "/attendance/customize": "Customize Attendance Register Template",
   "/attendance/register-summary": "Preview Your Attendance Register Template",
@@ -67,7 +69,8 @@ export default function App() {
   useDocumentTitle();
   return (
     <Routes>
-      <Route path="/" element={<CampaignSetup />} />
+      <Route path="/" element={<RoleSelect />} />
+      <Route path="/campaign" element={<CampaignSetup />} />
       <Route path="/attendance" element={<AttendanceHome />} />
       <Route path="/attendance/new-register" element={<Navigate to="/attendance/customize" replace />} />
       <Route path="/attendance/customize" element={<CustomizeTemplate />} />

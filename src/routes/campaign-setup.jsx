@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardList, CloudUpload, Fingerprint, ListChecks, MapPinned, PackagePlus, Pencil } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
@@ -75,13 +76,68 @@ function TaskList({ tasks }) {
   );
 }
 
+const SETUP_TABS = [
+  { id: "attendance", label: "Attendance" },
+  { id: "payments", label: "Payments" },
+];
+
+/** Attendance | Payments, as the tabs on the Studio Published Service page. */
+function SetupTabs() {
+  const [tab, setTab] = useState("attendance");
+  const onKeyDown = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next = tab === "attendance" ? "payments" : "attendance";
+    setTab(next);
+    document.getElementById(`setup-tab-${next}`)?.focus();
+  };
+  return (
+    <div className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
+      <div role="tablist" aria-label="Setup" onKeyDown={onKeyDown} className="grid grid-cols-2 border-b border-border">
+        {SETUP_TABS.map((t) => {
+          const on = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              id={`setup-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls="setup-panel"
+              tabIndex={on ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              className={`relative h-14 text-left text-lg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-[6px] focus-visible:outline-primary ${
+                on
+                  ? "z-10 rounded-t-lg border-2 border-b-4 border-primary bg-card pl-[22px] pr-6 font-medium text-primary"
+                  : "px-6 text-muted-foreground hover:bg-[#FBEEE8] hover:text-[#A33E0B]"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      <div id="setup-panel" role="tabpanel" aria-labelledby={`setup-tab-${tab}`} className="px-5 pb-5">
+        {tab === "attendance" ? (
+          <>
+            <SectionHeading>Post Campaign Creation Setup</SectionHeading>
+            <TaskList tasks={TASKS.filter((t) => t.to === "/attendance")} />
+          </>
+        ) : (
+          <p className="pt-5 text-sm text-muted-foreground">Payment setup is not in this prototype yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function CampaignSetup() {
   return (
     <AppShell>
       <main className="min-w-0 flex-1 px-6 pb-12 pt-4">
         <div className="mx-auto max-w-5xl">
           <div className="flex items-center justify-between text-xs">
-            <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Module selection" }]} />
+            <Breadcrumb items={[{ label: "Home", to: "/campaign" }, { label: "Module selection" }]} />
           </div>
 
           <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
@@ -106,8 +162,7 @@ export default function CampaignSetup() {
             edit these details anytime before the campaign begins.
           </p>
 
-          <SectionHeading>Post Campaign Creation Setup</SectionHeading>
-          <TaskList tasks={TASKS.filter((t) => t.to === "/attendance")} />
+          <SetupTabs />
 
           <SectionHeading>Your Campaign Configuration</SectionHeading>
           <TaskList tasks={TASKS.filter((t) => t.to !== "/attendance")} />

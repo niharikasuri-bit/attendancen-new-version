@@ -22,7 +22,7 @@ export default function AttendanceHome() {
   // Returning users work from the register list; only first-time users see this empty state.
   if (hasGeneratedRegisters()) return <Navigate to="/attendance/registers" replace />;
 
-  const crumbs = [{ label: "Home", to: "/" }, { label: "Attendance Setup & Management" }];
+  const crumbs = [{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management" }];
 
   return (
     <AppShell>

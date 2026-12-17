@@ -82,7 +82,7 @@ export default function HelpCenter() {
     else setToast(`${i.res === "documents" ? "Downloads" : "Videos"} aren’t available in this prototype yet`);
   };
 
-  const crumbs = [{ label: "Home", to: "/" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Help Center" }];
+  const crumbs = [{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Help Center" }];
   const secondaryBtn =
     "inline-flex h-10 items-center justify-center rounded-md border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 

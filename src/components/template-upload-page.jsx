@@ -149,7 +149,7 @@ export function TemplateUploadPage({
     <AppShell>
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
         <div className="w-full">
-          <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: title }]} />
+          <Breadcrumb items={[{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: title }]} />
 
           <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             {!done && <h1 className="font-condensed text-3xl font-bold text-heading">{title}</h1>}
