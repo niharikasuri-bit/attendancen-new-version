@@ -381,6 +381,10 @@ function eventInstructions(events) {
       ...e.setup.sessions.flatMap((x) =>
         x.checkIn !== false && x.checkOut !== false && x.recorder ? [`   ${x.name} check-out: ${recorderNote(x.recorder)}`] : [],
       ),
+      ...(e.setup.face && e.setup.faceMatch
+        ? [`   Face check: ${e.setup.faceMatch}% match needed, ${e.setup.faceChecks} a day, at least ${e.setup.faceGap} apart, between ${e.setup.faceFrom} and ${e.setup.faceTo}. If the face does not match, the person can use their PIN.`]
+        : []),
+      ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   A full day is: ${e.setup.fullDay}`] : []),
     ]),
     "",
     "1. There is one tab for each event, with one row for each register.",

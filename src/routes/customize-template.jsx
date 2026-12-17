@@ -60,9 +60,17 @@ const RECORDERS = [
   { name: "Attendee", description: "Checks out in the app" },
   { name: "Supervisor", description: "Enters check-out for each person" },
 ];
+// Face check settings, asked per event on Verification when face check is on.
+const FACE_MATCH = ["70", "75", "80", "85", "90", "95"];
+const FACE_CHECKS = ["1", "2", "3", "4"];
+const FACE_GAPS = ["30 minutes", "60 minutes", "90 minutes", "120 minutes", "180 minutes", "240 minutes"];
+const FACE_DEFAULTS = { faceMatch: "85", faceChecks: "2", faceGap: "120 minutes", faceFrom: "09:00", faceTo: "15:00" };
+const faceTimesWrong = (s) => s.face && !!s.faceFrom && !!s.faceTo && s.faceTo <= s.faceFrom;
+// How the two sessions of a twice-a-day event add up to a working day (asked on Timings).
+const FULL_DAY = ["Both sessions, or the day does not count", "Either session counts as a full day", "Each session is half a day"];
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
-const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, frequency: "Once a day", windows: emptyWindows() });
+const newEventSetup = () => ({ levels: [], roles: [], face: true, sign: true, ...FACE_DEFAULTS, frequency: "Once a day", windows: emptyWindows(), fullDay: FULL_DAY[0] });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out each have a window: it opens, then closes. Check-out opens once check-in has closed.
 // A closing time is optional: "No closing time" keeps check-in or check-out open for the rest of the day.
@@ -490,6 +498,7 @@ export default function CustomizeTemplate() {
     }),
   );
   const [windowInfoOpen, setWindowInfoOpen] = useState(true);
+  const [pinInfoOpen, setPinInfoOpen] = useState(true);
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
   // Boundary levels are asked once for the whole template: every register covers one boundary, or a group of boundaries, at these levels.
   const [sharedLevels, setSharedLevels] = useState(() => first?.levels ?? []);
@@ -498,7 +507,10 @@ export default function CustomizeTemplate() {
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
   const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency } : { frequency: "Once a day" }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
-  const [sharedTimes, setSharedTimes] = useState(() => ({ windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows() }));
+  const [sharedTimes, setSharedTimes] = useState(() => ({
+    windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows(),
+    fullDay: first?.recordMode === "same" && first.fullDay ? first.fullDay : FULL_DAY[0],
+  }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
 
@@ -530,6 +542,8 @@ export default function CustomizeTemplate() {
         return sameRoles ? sharedRoles.length > 0 : picked.every((e) => setupOf(e.name).roles.length > 0);
       case "record":
         return sameRecord ? windowsDone(sharedTimes.windows, sharedCount) : picked.every((e) => { const x = setupOf(e.name); return windowsDone(x.windows, sessionCount(x.frequency)); });
+      case "marking":
+        return !picked.some((e) => faceTimesWrong(setupOf(e.name)));
       case "sessions":
         return sameFreq ? !!shared.frequency : picked.every((e) => !!setupOf(e.name).frequency);
       default:
@@ -671,19 +685,57 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">How is attendance confirmed?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose whether the template asks for a face check, a signature, or both in each event.</p>
-                  <EventTable columns={["Event", "Face check", "Signature"]} template="260px 170px 170px">
-                    {picked.map((e) => {
-                      const s = setupOf(e.name);
-                      return (
-                        <EventRow key={e.name} template="260px 170px 170px">
-                          <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                          {/* At least one check stays on: turning one off locks the other on. */}
-                          <Switch label={`Face check for ${e.name}`} checked={s.face} locked={!s.sign} onChange={(face) => update(e.name, { face })} />
-                          <Switch label={`Signature for ${e.name}`} checked={s.sign} locked={!s.face} onChange={(sign) => update(e.name, { sign })} />
-                        </EventRow>
-                      );
-                    })}
-                  </EventTable>
+                  {pinInfoOpen && (
+                    <div className="relative mt-4">
+                      <AlertCard variant="default" label="Info" style={{ maxWidth: "none" }} text="If the face check does not match, the person can always use their PIN to mark attendance. Location is recorded with each face check." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
+                      <button
+                        type="button"
+                        onClick={() => setPinInfoOpen(false)}
+                        aria-label="Close info"
+                        className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                  {(() => {
+                    const template = "150px 96px 96px 110px 110px 150px 110px 110px";
+                    return (
+                      <EventTable
+                        template={template}
+                        groups={[{ label: "", span: 3 }, { label: "Face check settings", span: 5 }]}
+                        columns={["Event", "Face check", "Signature", req("Face match needed (%)"), req("Face checks a day"), req("Time between checks"), req("Checks start at"), req("Checks end at")]}
+                      >
+                        {picked.map((e) => {
+                          const s = setupOf(e.name);
+                          return (
+                            <EventRow key={e.name} template={template}>
+                              <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
+                              {/* At least one check stays on: turning one off locks the other on. */}
+                              <span className="flex h-10 items-center">
+                                <Switch label={`Face check for ${e.name}`} checked={s.face} locked={!s.sign} onChange={(face) => update(e.name, { face })} />
+                              </span>
+                              <span className="flex h-10 items-center">
+                                <Switch label={`Signature for ${e.name}`} checked={s.sign} locked={!s.face} onChange={(sign) => update(e.name, { sign })} />
+                              </span>
+                              {s.face ? (
+                                <>
+                                  <DigitSelect label={`Face match needed for ${e.name}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => update(e.name, { faceMatch })} />
+                                  <DigitSelect label={`Face checks a day for ${e.name}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => update(e.name, { faceChecks })} />
+                                  <DigitSelect label={`Time between checks for ${e.name}`} options={FACE_GAPS} value={s.faceGap} onChange={(faceGap) => update(e.name, { faceGap })} />
+                                  <DigitSelect label={`Face checks start at for ${e.name}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => update(e.name, { faceFrom })} />
+                                  <DigitSelect label={`Face checks end at for ${e.name}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => update(e.name, { faceTo })} />
+                                </>
+                              ) : (
+                                <span className="col-span-5 flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]">No face check for this event</span>
+                              )}
+                            </EventRow>
+                          );
+                        })}
+                      </EventTable>
+                    );
+                  })()}
+                  {picked.some((e) => faceTimesWrong(setupOf(e.name))) && <p className="mt-3 text-sm text-destructive">Face checks must end after they start.</p>}
                 </>
               )}
 
@@ -767,10 +819,20 @@ export default function CustomizeTemplate() {
                             const x = e.shared ? sharedTimes : setupOf(e.name);
                             const setWindow = (i, patch) => {
                               const windows = x.windows.map((w, k) => (k === i ? { ...w, ...patch } : w));
-                              return e.shared ? setSharedTimes({ windows }) : update(e.name, { windows });
+                              return e.shared ? setSharedTimes((prev) => ({ ...prev, windows })) : update(e.name, { windows });
                             };
                             const suffix = e.shared ? "for all events" : `for ${e.name}`;
-                            return x.windows.slice(0, countOf(e)).map(full).map((w, i) => {
+                            const fullDayRow =
+                              countOf(e) > 1 ? (
+                                <div key={`${e.name}-day`} className="grid items-center gap-x-6 px-4 pb-3 pt-1" style={{ gridTemplateColumns: cols }}>
+                                  <span />
+                                  <span className="col-span-2 flex items-center gap-3 text-sm font-semibold text-foreground">
+                                    <span className="w-[112px] shrink-0">{req("A full day is")}</span>
+                                    <DigitSelect label={`A full day is ${suffix}`} options={FULL_DAY} value={x.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => (e.shared ? setSharedTimes((prev) => ({ ...prev, fullDay })) : update(e.name, { fullDay }))} width={364} />
+                                  </span>
+                                </div>
+                              ) : null;
+                            return [...x.windows.slice(0, countOf(e)).map(full).map((w, i) => {
                               const name = `Session ${i + 1}`;
                               const at = twice ? `${name} ${suffix}` : suffix;
                               return (
@@ -810,7 +872,7 @@ export default function CustomizeTemplate() {
                                   <span />
                                 </div>
                               );
-                            });
+                            }), fullDayRow].filter(Boolean);
                           })}
                         </div>
                       );
