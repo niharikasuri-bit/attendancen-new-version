@@ -13,6 +13,7 @@ import { AddUser, BulkUploadUsers, UserManagement } from "./routes/user-manageme
 import MapSummary from "./routes/map-summary";
 import UploadMapping from "./routes/upload-mapping";
 import ManageRegisters from "./routes/manage-registers";
+import MapRegisterUsers from "./routes/map-register-users";
 import ViewRegister from "./routes/view-register";
 import AuditLog from "./routes/audit-log";
 import HelpCenter from "./routes/help-center";
@@ -94,6 +95,7 @@ export default function App() {
       <Route path="/attendance/upload-mapping" element={<UploadMapping />} />
       <Route path="/attendance/registers" element={<ManageRegisters />} />
       <Route path="/attendance/registers/:registerId" element={<ViewRegister />} />
+      <Route path="/attendance/registers/:registerId/map" element={<MapRegisterUsers />} />
       <Route path="/attendance/audit-log" element={<AuditLog />} />
       <Route path="/attendance/help" element={<HelpCenter />} />
       <Route path="*" element={<NotFound />} />
