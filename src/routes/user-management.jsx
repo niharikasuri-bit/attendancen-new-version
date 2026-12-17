@@ -56,14 +56,12 @@ function Labelled({ id, label, required, error, children }) {
 
 /** The two ways to add users, at the top of User Management. */
 function AddButtons() {
-  const navigate = useNavigate();
-  const withLoader = useOverlayLoader();
   return (
     <div className="flex flex-wrap gap-3">
       <Link to="/users/upload" className={outlineButton}>
         <Upload className="size-4" aria-hidden="true" /> Bulk Upload Users
       </Link>
-      <button type="button" onClick={() => withLoader("Redirecting to HRMS…", () => navigate("/users/new"), 1500)} className={solidButton}>
+      <button type="button" disabled className="inline-flex h-10 cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-[#D6D5D4] bg-[#E6E6E6] px-4 text-sm font-medium text-[#505A5F]">
         <Plus className="size-4" aria-hidden="true" /> Add User Manually
       </button>
     </div>
