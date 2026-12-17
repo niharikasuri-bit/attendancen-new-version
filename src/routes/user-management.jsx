@@ -58,12 +58,12 @@ function Labelled({ id, label, required, error, children }) {
 function AddButtons() {
   return (
     <div className="flex flex-wrap gap-3">
-      <Link to="/users/upload" className={outlineButton}>
-        <Upload className="size-4" aria-hidden="true" /> Bulk Upload Users
-      </Link>
-      <button type="button" className={solidButton}>
+      <button type="button" className={outlineButton}>
         <Plus className="size-4" aria-hidden="true" /> Add User Manually
       </button>
+      <Link to="/users/upload" className={solidButton}>
+        <Upload className="size-4" aria-hidden="true" /> Bulk Upload Users
+      </Link>
     </div>
   );
 }
