@@ -324,7 +324,11 @@ export default function MapTemplate() {
                     hint="The campaign start date is selected by default. You can change it if needed."
                   />
                 ) : (
-                  <EventTable columns={["Event", req("Enrollment date"), "Date", "De-enrollment date"]} template={DATE_TABLE}>
+                  <EventTable
+                    groups={[{ label: "" }, { label: req("Enrollment date"), span: 2 }, { label: "" }]}
+                    columns={["Event", "Applies to", "Date", <span className="-my-2.5 -mt-8 block border-l border-border py-2.5 pl-4 pt-8">De-enrollment date</span>]}
+                    template={DATE_TABLE}
+                  >
                     {events.map((e) => (
                       <EventRow key={e.name} template={DATE_TABLE}>
                         <span className="self-center text-sm font-semibold text-foreground">
@@ -361,7 +365,7 @@ export default function MapTemplate() {
                             </span>
                           </span>
                         )}
-                        <span className="self-start">
+                        <span className="-my-2 self-stretch border-l border-border py-2 pl-4">
                           <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
                             Add in the template only for users who stop early.
                           </span>
