@@ -57,7 +57,7 @@ export default function UploadRegisters() {
         ),
         message: (
           <>
-            The populated register template you uploaded has been added successfully. Download a copy now, and manage it anytime from <strong className="font-semibold">Manage Registers</strong>.
+            The populated register template you uploaded has been added successfully. Download a copy now, and manage it anytime from <strong className="font-semibold">Manage Attendance Register</strong>.
           </>
         ),
         // A plain info note on what comes next; the footer button takes them there.

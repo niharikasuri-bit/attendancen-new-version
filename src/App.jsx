@@ -24,7 +24,7 @@ const TITLES = {
   "/attendance/map-template": "Customize User Mapping Template",
   "/attendance/map-summary": "Preview Your User Mapping Template",
   "/attendance/upload-mapping": "Upload Populated User Mapping Template",
-  "/attendance/registers": "Manage Registers",
+  "/attendance/registers": "Manage Attendance Register",
   "/attendance/audit-log": "Attendance Audit Log",
   "/attendance/help": "Help Center",
 };

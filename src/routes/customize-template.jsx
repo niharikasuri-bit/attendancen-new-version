@@ -999,7 +999,7 @@ export default function CustomizeTemplate() {
                 .join(", ")}{" "}
               and {BOUNDARY_LEVELS[BOUNDARY_LEVELS.length - 1].label}
             </strong>{" "}
-            boundary levels. To view or edit the existing register, go to <strong className="font-semibold">Manage Registers</strong>. You can also
+            boundary levels. To view or edit the existing register, go to <strong className="font-semibold">Manage Attendance Register</strong>. You can also
             continue to create a new register; it will be generated with a <strong className="font-semibold">new Register ID</strong>.
           </DialogDescription>
           <div className="mt-6 grid grid-cols-2 gap-3">
@@ -1007,7 +1007,7 @@ export default function CustomizeTemplate() {
               onClick={() => navigate("/attendance/registers")}
               className="rounded-md border border-primary bg-white px-4 py-3 text-base font-medium text-primary transition-colors hover:bg-primary/5"
             >
-              Go to Manage Registers
+              Go to Manage Attendance Register
             </button>
             <button
               onClick={() => {

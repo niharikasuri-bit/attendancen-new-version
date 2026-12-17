@@ -75,7 +75,7 @@ export const FAQS = [
     id: "one-per-boundary",
     topic: "registers",
     q: "Why can't I create a register for boundaries that already have one?",
-    a: "Each set of boundaries can only have one register. To change it, edit the existing register, or delete it in Manage Registers and create a new one.",
+    a: "Each set of boundaries can only have one register. To change it, edit the existing register, or delete it in Manage Attendance Register and create a new one.",
   },
 ];
 

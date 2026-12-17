@@ -21,7 +21,7 @@ function MIcon({ path, fill = "#0B0C0C", className = "" }) {
 }
 
 const ORIGINS = {
-  manage: { label: "Manage Registers", to: "/attendance/registers" },
+  manage: { label: "Manage Attendance Register", to: "/attendance/registers" },
   "audit-log": { label: "Audit Log", to: "/attendance/audit-log" },
 };
 

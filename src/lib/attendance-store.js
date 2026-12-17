@@ -234,7 +234,7 @@ export const attendanceActions = {
       removed.map((r) => ({
         action: "Register Deleted",
         register: r.name,
-        details: `Register deleted from Manage Registers${r.users ? ` with ${r.users} mapped ${r.users === 1 ? "user" : "users"}` : ""}`,
+        details: `Register deleted from Manage Attendance Register${r.users ? ` with ${r.users} mapped ${r.users === 1 ? "user" : "users"}` : ""}`,
       })),
     );
   },

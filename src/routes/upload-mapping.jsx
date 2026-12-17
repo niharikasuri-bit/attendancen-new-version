@@ -76,11 +76,11 @@ export default function UploadMapping() {
                 and {plural(result.users, "user")} mapped to {plural(result.registers, "register")}
               </>
             )}
-            . Download a copy now, and manage it anytime from <strong className="font-semibold">Manage Registers</strong>.
+            . Download a copy now, and manage it anytime from <strong className="font-semibold">Manage Attendance Register</strong>.
           </>
         ),
       }}
-      successFooter={{ againLabel: "Map More Users", nextLabel: "Go to Manage Registers", nextTo: "/attendance/registers" }}
+      successFooter={{ againLabel: "Map More Users", nextLabel: "Go to Manage Attendance Register", nextTo: "/attendance/registers" }}
     />
   );
 }
