@@ -160,7 +160,7 @@ function RegisterPicker({ registers, selected, onChange, newIds }) {
                     )}
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {r.boundary} · {r.frequency} a day
+                    {[r.event, r.boundary, `${r.frequency} a day`].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{plural(r.users, "user")}</span>
