@@ -442,7 +442,7 @@ export function BulkUploadUsers() {
             </div>
           ) : (
             <div className="mt-5 grid gap-3">
-              <div className="flex items-center gap-3 rounded-md border border-border px-4 py-3">
+              <div className="flex items-center gap-3 rounded-md border border-[#D6D5D4] bg-[#FAFAFA] px-4 py-3">
                 <FileSpreadsheet className="size-6 text-[#00703C]" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{file.name}</span>
                 <button type="button" onClick={clear} aria-label={`Remove ${file.name}`} className="grid size-8 place-items-center rounded-sm text-[#505A5F] hover:bg-muted">
