@@ -128,16 +128,16 @@ function SetupTabs() {
             <div className="grid gap-3 p-6">
               <h2 className="flex items-center gap-3 text-base font-bold text-heading">
                 <Fingerprint className="size-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
-                Manage Register
+                Manage Attendance
               </h2>
-              <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">{ATTENDANCE.description}</p>
+              <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">Attendance is taken in registers.</p>
             </div>
             <div className="flex flex-wrap gap-4 border-t border-border px-6 py-4">
               <Link
                 to="/attendance/map-template"
                 className="min-w-[190px] whitespace-nowrap rounded-sm border border-primary bg-card px-4 py-2 text-center text-xs font-medium text-primary hover:border-[#A33E0B] hover:bg-[#FBEEE8] hover:text-[#A33E0B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                Add User
+                Add User to Register
               </Link>
               <Link
                 to={returning ? "/attendance/registers" : ATTENDANCE.to}
