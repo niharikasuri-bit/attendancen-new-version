@@ -1,7 +1,7 @@
 // Shared pieces for the role screens: the metric strip (as on Manage Attendance Register),
 // folder tabs and the grey "about" box (as on the Bill page), and the persona card.
-import { useRef } from "react";
-import { UserRound } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { CircleCheck, UserRound, X } from "lucide-react";
 import { SUPERVISOR, PERIOD } from "@/lib/supervisor-data";
 
 export function Stat({ label, value, tone }) {
@@ -107,3 +107,25 @@ export const MarkChip = ({ value }) =>
   ) : (
     <span className="text-xs text-muted-foreground">Not marked</span>
   );
+
+/** Green toast at the bottom of the page, as after mapping users. Closes itself after 4 seconds. */
+export function Toast({ text, onClose }) {
+  useEffect(() => {
+    if (!text) return;
+    const t = setTimeout(onClose, 4000);
+    return () => clearTimeout(t);
+  }, [text, onClose]);
+  return (
+    <div role="status" aria-live="polite">
+      {text && (
+        <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-[#00703C] py-3 pl-4 pr-2 text-base font-medium text-white shadow-lg">
+          <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
+          {text}
+          <button type="button" aria-label="Close" onClick={onClose} className="ml-2 grid size-7 place-items-center rounded hover:bg-white/15">
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

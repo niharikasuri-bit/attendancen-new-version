@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { ChevronLeft, Pencil } from "lucide-react";
-import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
-import { backButtonClass, RadioDot } from "@/components/flow-controls";
+import { useCallback, useState } from "react";
+import { Navigate, useParams } from "react-router-dom";
+import { CircleAlert, Pencil } from "lucide-react";
+import { AppShell, Breadcrumb } from "@/components/app-shell";
+import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { AboutBox, FolderTabs, MarkChip, Stat, StatStrip } from "@/components/supervisor-ui";
+import { FolderTabs, MarkChip, Stat, StatStrip, Toast } from "@/components/supervisor-ui";
 import { DAYS, EDIT_REASONS, SUP_REGISTERS, SUPERVISOR, TODAY, markOf, registerStats, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
 
 const th = "px-3 py-3 text-xs font-bold text-heading";
@@ -18,7 +18,7 @@ const stamp = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** Change one worker's day. A reason is required; it goes to the change log and the Audit Log. */
-function EditDialog({ cell, onClose }) {
+function EditDialog({ cell, onClose, onSaved }) {
   const [to, setTo] = useState(cell.value === "P" ? "A" : "P");
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
@@ -29,6 +29,7 @@ function EditDialog({ cell, onClose }) {
     if (!reason) return setError("Select a reason for this change.");
     if (reason === "Other" && !note.trim()) return setError("Describe the reason in the note.");
     supervisorActions.editMark({ reg: cell.reg, worker: cell.worker, day: cell.day, from: cell.value, to, reason, note: note.trim() });
+    onSaved(`${cell.worker.name}, ${DAYS[cell.day - 1].date} changed to ${label(to)}.`);
     onClose();
   };
   return (
@@ -100,22 +101,27 @@ function EditDialog({ cell, onClose }) {
 }
 
 function Grid({ reg, store, onEdit }) {
+  const [onlyAbsent, setOnlyAbsent] = useState(false);
+  const rows = reg.workers
+    .map((w) => ({ w, marks: DAYS.map((d) => ({ d, ...markOf(store, reg, w, d.n) })) }))
+    .filter((r) => !onlyAbsent || r.marks.some((m) => m.value === "A"));
   return (
-    <div className="grid gap-4">
-      <AboutBox title="About this register">
-        <p>
-          {reg.marker} marks this team each day. Select a day to change it. A change needs a reason, and is kept in the change log and the Audit Log.
-        </p>
-      </AboutBox>
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#363636]">Select a day to change it. A change needs a reason.</p>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <input type="checkbox" checked={onlyAbsent} onChange={(e) => setOnlyAbsent(e.target.checked)} className="size-4 accent-[#C84C0E]" />
+          Show only workers with an absence
+        </label>
+      </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[980px] border-collapse text-left">
+        <table className="w-full min-w-[900px] border-collapse text-left">
           <caption className="sr-only">Attendance by worker and day. Select a marked day to change it.</caption>
           <thead>
             <tr className="bg-muted">
               <th scope="col" className={th}>Worker</th>
-              <th scope="col" className={th}>Role</th>
               {DAYS.map((d) => (
-                <th key={d.n} scope="col" className={`${th} text-center`}>
+                <th key={d.n} scope="col" className={`${th} text-center ${d.n === TODAY ? "bg-[#FBEEE8]" : ""}`}>
                   {d.date}
                   {d.n === TODAY && <span className="block text-[11px] font-semibold text-primary">Today</span>}
                 </th>
@@ -124,43 +130,48 @@ function Grid({ reg, store, onEdit }) {
             </tr>
           </thead>
           <tbody>
-            {reg.workers.map((w) => {
-              const marks = DAYS.map((d) => ({ d, ...markOf(store, reg, w, d.n) }));
-              return (
-                <tr key={w.id} className="border-b border-border last:border-0">
-                  <th scope="row" className={`${td} font-medium`}>
-                    {w.name}
-                    <span className="block text-xs font-normal text-muted-foreground">{w.id}</span>
-                  </th>
-                  <td className={td}>{w.role}</td>
-                  {marks.map(({ d, value, edited }) => (
-                    <td key={d.n} className="px-1.5 py-2 text-center">
-                      {value ? (
-                        <button
-                          type="button"
-                          onClick={() => onEdit({ reg, worker: w, day: d.n, value, edited })}
-                          aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. Change`}
-                          className={`inline-flex h-8 w-[84px] items-center justify-center gap-1 rounded-sm border text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
-                            value === "P" ? "border-[#B8E2CB] bg-[#F1FFF8] text-[#00703C] hover:border-[#00703C]" : "border-[#F3C1BB] bg-[#FFF4F4] text-[#B91900] hover:border-[#B91900]"
-                          }`}
-                        >
-                          {label(value)}
-                          {edited && <Pencil className="size-3" aria-hidden="true" />}
-                        </button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">{d.n > TODAY ? "—" : "Not marked"}</span>
-                      )}
-                    </td>
-                  ))}
-                  <td className={`${td} text-right tabular-nums`}>{marks.filter((m) => m.value === "P").length}</td>
-                </tr>
-              );
-            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={DAYS.length + 2} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  No worker in this register has an absence.
+                </td>
+              </tr>
+            )}
+            {rows.map(({ w, marks }) => (
+              <tr key={w.id} className="border-b border-border last:border-0">
+                <th scope="row" className={`${td} font-medium`}>
+                  {w.name}
+                  <span className="block text-xs font-normal text-muted-foreground">{w.role}</span>
+                </th>
+                {marks.map(({ d, value, edited }) => (
+                  <td key={d.n} className={`px-1 py-1.5 text-center ${d.n === TODAY ? "bg-[#FBEEE8]/50" : ""}`}>
+                    {value ? (
+                      <button
+                        type="button"
+                        onClick={() => onEdit({ reg, worker: w, day: d.n, value, edited })}
+                        aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. Change`}
+                        className={`group inline-flex h-7 w-[76px] items-center justify-center gap-1 rounded-sm text-xs font-semibold hover:ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
+                          value === "P" ? "bg-[#F1FFF8] text-[#00703C] hover:ring-[#00703C]" : "bg-[#FFF4F4] text-[#B91900] hover:ring-[#B91900]"
+                        }`}
+                      >
+                        {label(value)}
+                        <Pencil className={`size-3 ${edited ? "" : "hidden group-hover:inline group-focus-visible:inline"}`} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{d.n > TODAY ? "" : "Not marked"}</span>
+                    )}
+                  </td>
+                ))}
+                <td className={`${td} text-right tabular-nums`}>
+                  {marks.filter((m) => m.value === "P").length} of {TODAY}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Pencil className="size-3" aria-hidden="true" /> Changed by the proximity supervisor. Days after today show a dash.
+        <Pencil className="size-3" aria-hidden="true" /> Day changed by you. See the Change Log tab for the reason.
       </p>
     </div>
   );
@@ -220,6 +231,8 @@ export default function SupervisorRegister() {
   const store = useSupervisorStore();
   const [tab, setTab] = useState("grid");
   const [cell, setCell] = useState(null);
+  const [toast, setToast] = useState("");
+  const closeToast = useCallback(() => setToast(""), []);
   const reg = SUP_REGISTERS.find((r) => r.id === registerId);
   if (!reg) return <Navigate to="/supervisor?tab=registers" replace />;
   const st = registerStats(store, reg);
@@ -231,16 +244,25 @@ export default function SupervisorRegister() {
 
   return (
     <AppShell>
-      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
+      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">
         <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Attendance", to: "/supervisor?tab=registers" }, { label: "View Register" }]} />
-        <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">View Register</h1>
+        <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">
+          {reg.boundary}, {reg.team}
+        </h1>
         <div className="mt-2 flex flex-wrap gap-2">
-          {[reg.id, `${reg.boundary}, ${reg.team}`, reg.event, `Marked by ${reg.marker}`].map((t) => (
+          {[reg.id, reg.event, `Marked by ${reg.marker}`].map((t) => (
             <span key={t} className="rounded-xs bg-chip px-2 py-1 text-xs font-semibold text-heading">
               {t}
             </span>
           ))}
         </div>
+
+        {!st.markedToday && (
+          <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#F3C1BB] bg-[#FFF4F4] px-5 py-3 text-sm text-[#363636]">
+            <CircleAlert className="size-5 shrink-0 text-[#B91900]" aria-hidden="true" />
+            {reg.marker} has not submitted today's attendance ({DAYS[TODAY - 1].date}) for this team yet.
+          </div>
+        )}
 
         <div className="mt-4">
           <StatStrip>
@@ -249,7 +271,7 @@ export default function SupervisorRegister() {
             <Stat label="Marked today" value={st.markedToday ? `${st.markedToday} of ${reg.workers.length}` : "Not submitted"} tone={st.markedToday < reg.workers.length ? "error" : undefined} />
             <Stat label="Present days" value={st.present} />
             <Stat label="Absent days" value={st.absent} />
-            <Stat label="Edits" value={st.edits} />
+            <Stat label="Your changes" value={st.edits} />
           </StatStrip>
         </div>
 
@@ -259,13 +281,9 @@ export default function SupervisorRegister() {
             {tab === "grid" ? <Grid reg={reg} store={store} onEdit={setCell} /> : <ChangeLog reg={reg} store={store} />}
           </div>
         </section>
-        {cell && <EditDialog cell={cell} onClose={() => setCell(null)} />}
+        {cell && <EditDialog cell={cell} onClose={() => setCell(null)} onSaved={setToast} />}
       </main>
-      <FlowFooter>
-        <Link to="/supervisor?tab=registers" className={backButtonClass}>
-          <ChevronLeft className="size-4" /> Back
-        </Link>
-      </FlowFooter>
+      <Toast text={toast} onClose={closeToast} />
     </AppShell>
   );
 }

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CircleCheck, ScanFace } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck, Clock, ScanFace } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { AboutBox, FolderTabs, PersonaCard, Stat, StatStrip } from "@/components/supervisor-ui";
+import { AboutBox, FolderTabs, Stat, StatStrip, Toast } from "@/components/supervisor-ui";
 import { DAYS, PERIOD, SESSION, SUP_REGISTERS, SUPERVISOR, TODAY, ownDays, registerStats, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
 
 const primaryButton =
@@ -12,24 +12,27 @@ const outlineButton =
   "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const th = "px-4 py-3 text-xs font-bold text-heading";
 const td = "px-4 py-3 text-sm text-foreground";
+const approver = SUPERVISOR.reportsTo.split(",")[0];
 
-/** Check in for today: face check first, PIN if the face does not match. */
-function CheckInDialog({ open, onClose }) {
-  const [step, setStep] = useState("start"); // start | checking | matched | pin
+/** Check in for today. The face check starts as soon as the popup opens; the PIN is the fallback. */
+function CheckInDialog({ open, onClose, onDone }) {
+  const [step, setStep] = useState("checking"); // checking | matched | pin
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState("");
+  useEffect(() => {
+    if (!open || step !== "checking") return;
+    const t = setTimeout(() => setStep("matched"), 1500);
+    return () => clearTimeout(t);
+  }, [open, step]);
   const close = () => {
-    setStep("start");
+    setStep("checking");
     setPin("");
     setPinError("");
     onClose();
   };
-  const scan = () => {
-    setStep("checking");
-    setTimeout(() => setStep("matched"), 1200);
-  };
   const confirm = (method) => {
     supervisorActions.checkIn(method);
+    onDone("You are checked in for today, 07:12.");
     close();
   };
   return (
@@ -37,34 +40,39 @@ function CheckInDialog({ open, onClose }) {
       <DialogContent className="max-w-md">
         <DialogTitle className="font-condensed text-2xl font-bold text-heading">Check In</DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
-          {DAYS[TODAY - 1].date} 2026, Session 1. Check-in is open from {SESSION.opens} to {SESSION.closes}.
+          {step === "pin" ? "Enter your 4-digit PIN to check in." : "Look at the camera. Your face is checked against your photo."}
         </DialogDescription>
         {step !== "pin" ? (
-          <div className="mt-2 grid justify-items-center gap-3 rounded-md border border-border bg-[#FAFAFA] px-4 py-6 text-center">
-            {step === "matched" ? <CircleCheck className="size-12 text-[#00703C]" aria-hidden="true" /> : <ScanFace className="size-12 text-primary" aria-hidden="true" />}
-            <p role="status" className="text-sm font-medium text-foreground">
-              {step === "start" && "Take a face check to confirm it is you."}
-              {step === "checking" && "Checking your face…"}
-              {step === "matched" && "Face matched, 94%."}
-            </p>
-            {step === "start" && (
-              <button type="button" onClick={scan} className={primaryButton}>
-                Start Face Check
+          <>
+            <div className={`mt-2 grid justify-items-center gap-3 rounded-md border px-4 py-8 text-center ${step === "matched" ? "border-[#B8E2CB] bg-[#F1FFF8]" : "border-border bg-[#FAFAFA]"}`}>
+              {step === "matched" ? (
+                <CircleCheck className="size-14 text-[#00703C]" aria-hidden="true" />
+              ) : (
+                <ScanFace className="size-14 animate-pulse text-primary" aria-hidden="true" />
+              )}
+              <p role="status" className="text-base font-medium text-foreground">
+                {step === "checking" ? "Checking your face…" : "Face matched, 94%"}
+              </p>
+            </div>
+            <button type="button" onClick={() => setStep("pin")} className="justify-self-start text-sm text-primary underline">
+              Face check not working? Use your PIN
+            </button>
+            <div className="mt-1 grid grid-cols-2 gap-3">
+              <button type="button" onClick={close} className={outlineButton}>
+                Cancel
               </button>
-            )}
-            {step !== "matched" && (
-              <button type="button" onClick={() => setStep("pin")} className="text-sm text-primary underline">
-                Face does not match? Use your PIN
+              <button type="button" disabled={step !== "matched"} onClick={() => confirm("Face matched, 94%")} className={primaryButton}>
+                Check In
               </button>
-            )}
-          </div>
+            </div>
+          </>
         ) : (
           <form
             className="mt-2 grid gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (!/^\d{4}$/.test(pin)) return setPinError("Enter your 4-digit PIN.");
-              confirm("PIN, face did not match");
+              confirm("PIN");
             }}
           >
             <label htmlFor="own-pin" className="text-sm font-medium text-foreground">
@@ -72,6 +80,7 @@ function CheckInDialog({ open, onClose }) {
             </label>
             <input
               id="own-pin"
+              autoFocus
               inputMode="numeric"
               maxLength={4}
               autoComplete="off"
@@ -90,8 +99,8 @@ function CheckInDialog({ open, onClose }) {
               </p>
             )}
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setStep("start")} className={outlineButton}>
-                Back to Face Check
+              <button type="button" onClick={() => setStep("checking")} className={outlineButton}>
+                Try Face Check
               </button>
               <button type="submit" className={primaryButton}>
                 Check In
@@ -99,70 +108,82 @@ function CheckInDialog({ open, onClose }) {
             </div>
           </form>
         )}
-        {step !== "pin" && (
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <button type="button" onClick={close} className={outlineButton}>
-              Cancel
-            </button>
-            <button type="button" disabled={step !== "matched"} onClick={() => confirm("Face matched, 94%")} className={primaryButton}>
-              Check In
-            </button>
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function MyAttendance({ store }) {
+/** Today's own attendance, always at the top: one line and one button. */
+function TodayBar({ store, onDone }) {
   const [open, setOpen] = useState(false);
-  const days = ownDays(store);
-  const today = days[TODAY - 1].rec;
+  const today = ownDays(store)[TODAY - 1].rec;
+  const done = today?.out;
+  return (
+    <section
+      aria-labelledby="today-h"
+      className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card px-5 py-4 ${today ? "border-border" : "border-primary"}`}
+    >
+      <div className="flex items-center gap-3">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${today ? "bg-[#F1FFF8] text-[#00703C]" : "bg-[#FBEEE8] text-primary"}`} aria-hidden="true">
+          {today ? <CircleCheck className="size-5" /> : <Clock className="size-5" />}
+        </span>
+        <div>
+          <h2 id="today-h" className="text-base font-bold text-heading">
+            My attendance today, {DAYS[TODAY - 1].date}
+          </h2>
+          <p role="status" className="text-sm text-[#363636]">
+            {!today && `You have not checked in. Check-in is open ${SESSION.opens} to ${SESSION.closes}.`}
+            {today && !done && `Checked in at ${today.in} (${today.method.startsWith("PIN") ? "PIN" : "face check"}). Check out when you finish the day.`}
+            {done && `Checked in ${today.in}, checked out ${today.out}. Waiting for ${approver} to approve.`}
+          </p>
+        </div>
+      </div>
+      {!today && (
+        <button type="button" onClick={() => setOpen(true)} className={primaryButton}>
+          Check In
+        </button>
+      )}
+      {today && !done && (
+        <button
+          type="button"
+          onClick={() => {
+            supervisorActions.checkOut();
+            onDone("You are checked out, 17:45.");
+          }}
+          className={primaryButton}
+        >
+          Check Out
+        </button>
+      )}
+      <CheckInDialog open={open} onClose={() => setOpen(false)} onDone={onDone} />
+    </section>
+  );
+}
+
+function MyAttendance({ store }) {
+  const days = ownDays(store).filter((d) => !d.future);
+  const left = DAYS.length - days.length;
   return (
     <div className="grid gap-4">
       <AboutBox title="How you mark your own attendance">
-        <ol className="list-decimal space-y-1 pl-5">
+        <ol className="grid gap-x-6 gap-y-1 sm:grid-cols-3">
           <li>
-            Check in between {SESSION.opens} and {SESSION.closes}.
+            <b>1. Check in</b> between {SESSION.opens} and {SESSION.closes} with a face check, or your PIN.
           </li>
-          <li>Take a face check. If your face does not match, use your PIN instead.</li>
-          <li>Check out when you finish the day. You record your own check-out.</li>
-          <li>At the end of the period, {SUPERVISOR.reportsTo} approves your days.</li>
+          <li>
+            <b>2. Check out</b> when you finish the day.
+          </li>
+          <li>
+            <b>3. {approver}</b> approves your days at the end of the period.
+          </li>
         </ol>
       </AboutBox>
-
-      <section aria-labelledby="today-h" className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-border px-5 py-4">
-        <div>
-          <h3 id="today-h" className="font-condensed text-lg font-bold text-heading">
-            Today, {DAYS[TODAY - 1].date} 2026
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            Session 1 · Check-in {SESSION.opens} to {SESSION.closes}
-          </p>
-          <p role="status" className="mt-1 text-sm text-foreground">
-            {!today && "You have not checked in yet."}
-            {today && !today.out && `Checked in at ${today.in} (${today.method}). Check out when you finish.`}
-            {today?.out && `Checked in at ${today.in}, checked out at ${today.out}.`}
-          </p>
-        </div>
-        {!today && (
-          <button type="button" onClick={() => setOpen(true)} className={primaryButton}>
-            Check In
-          </button>
-        )}
-        {today && !today.out && (
-          <button type="button" onClick={() => supervisorActions.checkOut()} className={primaryButton}>
-            Check Out
-          </button>
-        )}
-      </section>
-
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-left">
-          <caption className="sr-only">My days in this period</caption>
+        <table className="w-full min-w-[680px] border-collapse text-left">
+          <caption className="sr-only">My days in this period so far</caption>
           <thead>
             <tr className="bg-muted">
-              {["Date", "Check-in", "Check-out", "How it was confirmed", "Status", "Approval"].map((h) => (
+              {["Date", "Check-in", "Check-out", "Confirmed by", "Status"].map((h) => (
                 <th key={h} scope="col" className={th}>
                   {h}
                 </th>
@@ -173,68 +194,79 @@ function MyAttendance({ store }) {
             {days.map((d) => (
               <tr key={d.n} className="border-b border-border last:border-0">
                 <td className={`${td} font-medium`}>
-                  {d.date} 2026{d.n === TODAY && <span className="ml-2 rounded-xs bg-chip px-1.5 py-0.5 text-[11px] font-semibold text-heading">Today</span>}
+                  {d.date}
+                  {d.n === TODAY && <span className="ml-2 rounded-xs bg-chip px-1.5 py-0.5 text-[11px] font-semibold text-heading">Today</span>}
                 </td>
                 <td className={td}>{d.rec?.in ?? "—"}</td>
                 <td className={td}>{d.rec?.out ?? "—"}</td>
-                <td className={td}>{d.rec?.method ?? "—"}</td>
+                <td className={td}>{d.rec ? (d.rec.method.startsWith("PIN") ? "PIN" : "Face check") : "—"}</td>
                 <td className={td}>
-                  {d.future ? (
-                    <span className="text-muted-foreground">Not started</span>
-                  ) : d.rec ? (
-                    <span className="rounded-xs bg-[#F1FFF8] px-2 py-0.5 text-xs font-semibold text-[#00703C]">Present</span>
-                  ) : (
+                  {!d.rec ? (
                     <span className="text-muted-foreground">Not checked in</span>
+                  ) : !d.rec.out ? (
+                    <span className="text-muted-foreground">Checked in</span>
+                  ) : (
+                    <span className="rounded-xs bg-[#FFF8E5] px-2 py-0.5 text-xs font-semibold text-[#7A4D00]">Waiting for approval</span>
                   )}
                 </td>
-                <td className={td}>{d.rec?.out ? "Waiting for LGA Supervisor" : <span className="text-muted-foreground">—</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <CheckInDialog open={open} onClose={() => setOpen(false)} />
+      {left > 0 && <p className="text-sm text-muted-foreground">{left} more days in this period.</p>}
     </div>
   );
 }
 
 function Registers({ store }) {
+  const rows = SUP_REGISTERS.map((r) => ({ r, st: registerStats(store, r) })).sort((a, b) => !!a.st.markedToday - !!b.st.markedToday);
   return (
     <div className="grid gap-4">
-      <AboutBox title="About your registers">
-        <p>Team supervisors mark their teams each day. You can see every register in your wards while the period runs.</p>
-        <p className="mt-2 border-t border-border pt-2">Open a register to check each worker's days. You can change a day, with a reason. Every change is kept in the register's change log and in the Audit Log.</p>
-      </AboutBox>
-      <p className="text-sm text-muted-foreground">{SUP_REGISTERS.length} registers · open a register to see and edit attendance</p>
+      <p className="text-sm text-[#363636]">Open a register to check each worker's days and change a day if it is wrong. Every change needs a reason and is saved in the Audit Log.</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-left">
+        <table className="w-full min-w-[820px] border-collapse text-left">
           <caption className="sr-only">Registers in your wards</caption>
           <thead>
             <tr className="bg-muted">
-              {["Register ID", "Boundary", "Team", "Marked by", "Workers", "Marked today", "Absent today", "Edits"].map((h, i) => (
-                <th key={h} scope="col" className={`${th} ${i >= 4 ? "text-right" : ""}`}>
-                  {h}
-                </th>
-              ))}
+              <th scope="col" className={th}>Team</th>
+              <th scope="col" className={th}>Marked by</th>
+              <th scope="col" className={th}>Today</th>
+              <th scope="col" className={`${th} text-right`}>Absent today</th>
+              <th scope="col" className={`${th} text-right`}>Your changes</th>
+              <th scope="col" className={th}>
+                <span className="sr-only">Open</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {SUP_REGISTERS.map((r) => {
-              const st = registerStats(store, r);
+            {rows.map(({ r, st }) => {
+              const to = `/supervisor/registers/${encodeURIComponent(r.id)}`;
               return (
                 <tr key={r.id} className="border-b border-border last:border-0 hover:bg-muted/40">
                   <td className={td}>
-                    <Link to={`/supervisor/registers/${encodeURIComponent(r.id)}`} className="font-medium text-primary underline">
-                      {r.id}
+                    <Link to={to} className="font-medium text-primary underline">
+                      {r.boundary}, {r.team}
+                    </Link>
+                    <span className="block text-xs text-muted-foreground">
+                      {r.id} · {r.workers.length} workers
+                    </span>
+                  </td>
+                  <td className={td}>{r.marker}</td>
+                  <td className={td}>
+                    {st.markedToday ? (
+                      <span className="rounded-xs bg-[#F1FFF8] px-2 py-0.5 text-xs font-semibold text-[#00703C]">All {st.markedToday} marked</span>
+                    ) : (
+                      <span className="rounded-xs bg-[#FFF4F4] px-2 py-0.5 text-xs font-semibold text-[#B91900]">Not submitted</span>
+                    )}
+                  </td>
+                  <td className={`${td} text-right tabular-nums`}>{st.markedToday ? st.absentToday : "—"}</td>
+                  <td className={`${td} text-right tabular-nums`}>{st.edits}</td>
+                  <td className={`${td} text-right`}>
+                    <Link to={to} aria-label={`Open ${r.boundary}, ${r.team}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                      Open <ChevronRight className="size-4" aria-hidden="true" />
                     </Link>
                   </td>
-                  <td className={td}>{r.boundary}</td>
-                  <td className={td}>{r.team}</td>
-                  <td className={td}>{r.marker}</td>
-                  <td className={`${td} text-right tabular-nums`}>{r.workers.length}</td>
-                  <td className={`${td} text-right tabular-nums`}>{st.markedToday ? `${st.markedToday} of ${r.workers.length}` : <span className="font-semibold text-[#B91900]">Not submitted</span>}</td>
-                  <td className={`${td} text-right tabular-nums`}>{st.absentToday}</td>
-                  <td className={`${td} text-right tabular-nums`}>{st.edits}</td>
                 </tr>
               );
             })}
@@ -248,16 +280,18 @@ function Registers({ store }) {
 export default function SupervisorHome() {
   const store = useSupervisorStore();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "registers" ? "registers" : "mine";
+  const [toast, setToast] = useState("");
+  const closeToast = useCallback(() => setToast(""), []);
+  const tab = params.get("tab") === "mine" ? "mine" : "registers";
   const all = SUP_REGISTERS.map((r) => ({ r, st: registerStats(store, r) }));
   const workers = SUP_REGISTERS.reduce((n, r) => n + r.workers.length, 0);
   const markedToday = all.reduce((n, x) => n + x.st.markedToday, 0);
   const absentToday = all.reduce((n, x) => n + x.st.absentToday, 0);
-  const edits = store.edits.length;
+  const missing = all.filter((x) => !x.st.markedToday);
   const myDays = ownDays(store).filter((d) => d.rec).length;
   const tabs = [
-    { id: "mine", label: "My Attendance" },
     { id: "registers", label: `Registers (${SUP_REGISTERS.length})` },
+    { id: "mine", label: "My Attendance" },
   ];
 
   return (
@@ -266,30 +300,52 @@ export default function SupervisorHome() {
         <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Attendance" }]} />
         <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">Attendance</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Mark your own attendance, and check and correct attendance on the registers in your wards. {PERIOD.label}, {PERIOD.from} - {PERIOD.to}.
+          {SUPERVISOR.name}, {SUPERVISOR.role} · {SUPERVISOR.area} · {PERIOD.label}, {PERIOD.from} - {PERIOD.to}
         </p>
 
-        <div className="mt-4">
-          <StatStrip>
-            <Stat label="Registers" value={SUP_REGISTERS.length} />
-            <Stat label="Workers" value={workers} />
-            <Stat label="Marked today" value={`${markedToday} of ${workers}`} tone={markedToday < workers ? "error" : undefined} />
-            <Stat label="Absent today" value={absentToday} />
-            <Stat label="Edits this period" value={edits} />
-            <Stat label="My days present" value={`${myDays} of ${TODAY}`} tone={myDays < TODAY ? "error" : undefined} />
-          </StatStrip>
-        </div>
+        <div className="mt-4 grid gap-4">
+          <TodayBar store={store} onDone={setToast} />
 
-        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-          <PersonaCard />
+          {missing.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#F3C1BB] bg-[#FFF4F4] px-5 py-3 text-sm text-[#363636]">
+              <CircleAlert className="size-5 shrink-0 text-[#B91900]" aria-hidden="true" />
+              <span>
+                {missing.map((x, i) => (
+                  <span key={x.r.id}>
+                    {i > 0 && ", "}
+                    <b>
+                      {x.r.boundary}, {x.r.team}
+                    </b>{" "}
+                    ({x.r.marker})
+                  </span>
+                ))}{" "}
+                {missing.length === 1 ? "has" : "have"} not submitted today's attendance.
+              </span>
+              <Link to={`/supervisor/registers/${encodeURIComponent(missing[0].r.id)}`} className="font-medium text-primary underline">
+                Open Register
+              </Link>
+            </div>
+          )}
+
+          <div>
+            <StatStrip>
+              <Stat label="Registers" value={SUP_REGISTERS.length} />
+              <Stat label="Marked today" value={`${markedToday} of ${workers}`} tone={markedToday < workers ? "error" : undefined} />
+              <Stat label="Absent today" value={absentToday} />
+              <Stat label="Your changes" value={store.edits.length} />
+              <Stat label="My days present" value={`${myDays} of ${TODAY}`} tone={myDays < TODAY ? "error" : undefined} />
+            </StatStrip>
+          </div>
+
           <section className="rounded-lg border border-border bg-card p-4">
-            <FolderTabs tabs={tabs} active={tab} onChange={(id) => setParams(id === "registers" ? { tab: "registers" } : {}, { replace: true })} idPrefix="sup" />
+            <FolderTabs tabs={tabs} active={tab} onChange={(id) => setParams(id === "mine" ? { tab: "mine" } : {}, { replace: true })} idPrefix="sup" />
             <div id="sup-panel" role="tabpanel" aria-labelledby={`sup-tab-${tab}`} className="rounded-b-lg rounded-tr-lg border border-border p-4">
               {tab === "mine" ? <MyAttendance store={store} /> : <Registers store={store} />}
             </div>
           </section>
         </div>
       </main>
+      <Toast text={toast} onClose={closeToast} />
     </AppShell>
   );
 }
