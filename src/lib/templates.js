@@ -283,7 +283,7 @@ export const REGISTER_COLUMN_GUIDE = {
 };
 
 export const REGISTER_COLUMN_GROUPS = [
-  { pattern: /^(State|LGA|Ward|Settlement)( – .+)?$/, label: "Where", help: "From your setup: the boundary of this register." },
+  { pattern: /^(Boundary Level|(State|LGA|Ward|Settlement)( – .+)?)$/, label: "Where", help: "From your setup: the boundary of this register." },
   { pattern: /^(Event|Dates)$/, label: "Event", help: "From your setup." },
   { pattern: / · (Check-in|Check-out)$/, label: "Check-in, Check-out", tone: "marking", help: "Empty now. Filled during the event, within the session times shown above." },
   { pattern: /( · (Face|Sign)|^Total hours)$/, label: "Face, Sign, Total hours", tone: "marking", help: "Empty now. Filled during the event." },
@@ -349,10 +349,9 @@ const rolesLine = (setup) => (setup.roles?.length ? `Attendance taken for: ${set
 
 function eventColumns(event) {
   const { setup } = event;
-  const levels = LEVEL_ORDER.filter((l) => setup.levels.includes(l));
   return [
     { code: REGISTER_ID, label: "Register ID", width: 22, group: "Register" },
-    { code: BOUNDARY_NAME, label: levels.join(" – "), width: 45, group: "Where" },
+    { code: BOUNDARY_NAME, label: "Boundary Level", width: 45, group: "Where" },
     ...setup.sessions.flatMap((x, i) => {
       // A session with check-in off is not recorded, so it has no columns.
       if (x.checkIn === false) return [];
