@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
-import { getRegisters, mappedUsers, unmappedUsers, useAttendanceStore } from "@/lib/attendance-store";
-import { Filters, isNewlyAdded, NotMappedUsers, RegisterUsers, ReviewMapDialog, UserTabs, useUserFilters } from "@/components/register-users";
+import { attendanceActions, getRegisters, localIsoDate, mappedUsers, unmappedUsers, useAttendanceStore } from "@/lib/attendance-store";
+import { Filters, isNewlyAdded, MapUsersDialog, NotMappedUsers, RegisterUsers, ReviewMapDialog, UserTabs, useUserFilters } from "@/components/register-users";
 import { usePageLoading } from "@/components/loader";
 import { UserCheck, UserPlus } from "lucide-react";
 
@@ -40,13 +40,28 @@ export default function ViewRegister() {
   // Opened from the "Unmapped users" column (#unmapped) -> start on Mapping Pending.
   const [tab, setTab] = useState(() => (window.location.hash === "#unmapped" ? "pending" : "registered"));
   const filters = useMemo(() => ({ query: userFilters.query, types: userFilters.types }), [userFilters.query, userFilters.types]);
+  // Map the picked users: a popup asks the enrollment date (and an optional team code).
+  const [mapping, setMapping] = useState(null);
   // Coming back from the mapping upload: show its toast.
   const [mappedNote, setMappedNote] = useState(() => window.history.state?.usr?.toast ?? "");
-  // Mapping happens on its own two-step page (users, then dates); users already ticked here come along.
-  const startMapping = (users = []) => {
+  const startMapping = (users) => {
     setReviewOpen(false);
-    const ids = users.map((u) => u.workerId).join(",");
-    navigate(`/attendance/registers/${registerId}/map${ids ? `?users=${ids}` : ""}`);
+    setMapping(users);
+  };
+  // Different date per user: generate the template with these users filled in and open its upload page.
+  const mapPerUser = (users) => {
+    attendanceActions.setMappingRegisters([registerId]);
+    attendanceActions.setMappingUsers(users);
+    attendanceActions.setMappingOptions({ enrollment: "Different date for each user", enrollmentDate: localIsoDate() });
+    setMapping(null);
+    navigate(`/attendance/upload-mapping?view=1&register=${registerId}`);
+  };
+  const finishMapping = (entries) => {
+    attendanceActions.mapUnmappedUsers(register, entries);
+    setPicked(new Set());
+    setMapping(null);
+    setTab("registered");
+    setMappedNote(`${entries.length} ${entries.length === 1 ? "user" : "users"} mapped successfully`);
   };
   // Show the upload's toast once (not again on refresh).
   useEffect(() => {
@@ -209,7 +224,7 @@ export default function ViewRegister() {
                       <div className="flex flex-wrap gap-3">
                         
                         <button disabled={!chosen.length} onClick={mapPicked} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
-                          Map Users
+                          {chosen.length === 1 ? "Map User" : "Map Users"}
                         </button>
                       </div>
                     }
@@ -221,7 +236,7 @@ export default function ViewRegister() {
                     list={mapped}
                     actions={
                       waiting.length === 0 && (
-                        <button onClick={() => startMapping()} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
+                        <button onClick={() => navigate(`/attendance/map-template?register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
                           Map Users
                         </button>
                       )
@@ -251,6 +266,9 @@ export default function ViewRegister() {
             </svg>
           </button>
         </div>
+      )}
+      {mapping && register && (
+        <MapUsersDialog register={register} users={mapping} onClose={() => setMapping(null)} onMap={finishMapping} onPerUser={mapPerUser} />
       )}
       {reviewOpen && register && (
         <ReviewMapDialog register={register} list={waiting} onClose={() => setReviewOpen(false)} onContinue={startMapping} />

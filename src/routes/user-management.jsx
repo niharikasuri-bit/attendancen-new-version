@@ -183,7 +183,7 @@ export function UserManagement() {
         <section aria-label="Users" className="mt-4 rounded-lg border border-border bg-card">
           <div className="flex min-h-12 items-center px-4 py-2">
             <p role="status" className="text-sm text-muted-foreground">
-              {filtered ? `Showing ${list.length} of ${users.length} users` : `${users.length} users`}
+              {filtered ? `Showing ${list.length} of ${users.length} ${users.length === 1 ? "user" : "users"}` : `${users.length} ${users.length === 1 ? "user" : "users"}`}
             </p>
           </div>
           {rows.length ? (

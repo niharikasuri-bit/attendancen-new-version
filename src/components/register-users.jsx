@@ -333,10 +333,10 @@ export function ReviewMapDialog({ register, list: waiting, onClose, onContinue }
       <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 bg-white p-0">
         <DialogHeader className="border-b border-border px-6 py-5">
           <DialogTitle className="text-2xl font-bold text-heading">
-            {fresh.length ? "Map New Users" : "Map Users"}
+            {list.length === 1 ? (fresh.length ? "Map New User" : "Map User") : fresh.length ? "Map New Users" : "Map Users"}
           </DialogTitle>
           <DialogDescription className="text-base text-muted-foreground">
-            {fresh.length ? "These users were recently added" : "These users are"} to {register.boundaryName || "this register's boundary"}, which {register.name} covers. Review the users who will be mapped to this register.
+            {list.length === 1 ? (fresh.length ? "This user was recently added" : "This user is") : fresh.length ? "These users were recently added" : "These users are"} to {register.boundaryName || "this register's boundary"}, which {register.name} covers. {list.length === 1 ? "Review the user who will be mapped to this register." : "Review the users who will be mapped to this register."}
           </DialogDescription>
         </DialogHeader>
 
@@ -415,7 +415,7 @@ export function ReviewMapDialog({ register, list: waiting, onClose, onContinue }
               onClick={() => onContinue(list.filter((u) => picked.has(u.workerId)))}
               className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground"
             >
-              Map Users
+              {picked.size === 1 ? "Map User" : "Map Users"}
             </button>
           </div>
         </div>
@@ -447,7 +447,7 @@ export function MapUsersDialog({ register, users, onClose, onMap, onPerUser }) {
           <DialogHeader className="border-b border-border px-6 py-5">
             <DialogTitle className="flex items-center gap-2 text-2xl font-bold text-heading">
               <UserPlus className="size-7 shrink-0 text-primary" aria-hidden="true" />
-              Map Users
+              {users.length === 1 ? "Map User" : "Map Users"}
             </DialogTitle>
             <DialogDescription className="text-base text-muted-foreground">
               {plural(users.length, "user")} will be mapped to {register.name}.
@@ -456,7 +456,7 @@ export function MapUsersDialog({ register, users, onClose, onMap, onPerUser }) {
 
           <div className="max-h-[65vh] overflow-y-auto px-6 py-5">
             <div className="rounded-xl border border-[#E0E0E0] bg-[#F7F7F7] p-5">
-            <h3 id="map-enrollment-q" className="text-lg font-bold leading-[1.14] text-heading">From which date should attendance be marked for these users?</h3>
+            <h3 id="map-enrollment-q" className="text-lg font-bold leading-[1.14] text-heading">From which date should attendance be marked for {users.length === 1 ? "this user" : "these users"}?</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               This is the enrollment date. Users appear on the register from this date and can be marked Present or Absent.
             </p>
@@ -499,7 +499,7 @@ export function MapUsersDialog({ register, users, onClose, onMap, onPerUser }) {
               disabled={same && !date}
               className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground"
             >
-              Map Users
+              {users.length === 1 ? "Map User" : "Map Users"}
             </button>
           </div>
         </form>

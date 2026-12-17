@@ -507,7 +507,6 @@ export default function CustomizeTemplate() {
     return events.some((x) => x.id !== e.id && x.name.trim().toLowerCase() === name.toLowerCase()) ? "An event with this name already exists." : "";
   };
   const [windowInfoOpen, setWindowInfoOpen] = useState(true);
-  const [pinInfoOpen, setPinInfoOpen] = useState(true);
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
   // Boundary levels are asked once for the whole template: every register covers one boundary, or a group of boundaries, at these levels.
   const [whereMode, setWhereMode] = useState(() => first?.whereMode ?? "same");
@@ -791,7 +790,7 @@ export default function CustomizeTemplate() {
                             <MultiSelect
                               label={e.shared ? "Roles for all events" : `Roles for ${e.name}`}
                               placeholder="Select roles..."
-                              options={offeredRoles(levels).map((r) => ({ value: r.name, meta: `${r.people} users` }))}
+                              options={offeredRoles(levels).map((r) => ({ value: r.name, meta: `${r.people} ${r.people === 1 ? "user" : "users"}` }))}
                               selected={e.shared ? sharedRoles : setupOf(e.name).roles}
                               onChange={(roles) => (e.shared ? setSharedRoles(roles) : update(e.name, { roles }))}
                             />
@@ -807,19 +806,6 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">How is attendance confirmed?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose whether the template asks for a face check, a signature, or both in each event.</p>
-                  {pinInfoOpen && (
-                    <div className="relative mt-4">
-                      <AlertCard variant="default" label="Info" style={{ maxWidth: "none" }} text="If a face does not match, the person can use their PIN instead. This is always on. Location is saved with every face check." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
-                      <button
-                        type="button"
-                        onClick={() => setPinInfoOpen(false)}
-                        aria-label="Close info"
-                        className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                      >
-                        <X className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
                   {!single && <SameCheckbox label={SAME_LABEL.marking} checked={markMode === "same"} onChange={(on) => setMarkMode(on ? "same" : "different")} />}
                   {/* Same look as the check-in / check-out table: full width, every title on one line. */}
                   <div className="mt-5 overflow-x-auto rounded-md border border-border">
