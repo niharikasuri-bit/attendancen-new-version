@@ -6,7 +6,6 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
 import { AlertCard } from "@egovernments/digit-ui-components";
-import { InfoTooltip } from "@/components/info-tooltip";
 import { DigitSelect, EventRow, EventTable, MultiSelect, Stepper, req } from "./customize-template";
 
 // Steps: 0 registers, 1 dates (enrollment set here, de-enrollment explained), 2 team code.
@@ -356,18 +355,15 @@ export default function MapTemplate() {
                             )}
                           </div>
                         ) : (
-                          <span className="flex items-center gap-1.5 self-center">
-                            <span className="inline-block whitespace-nowrap rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                              Set on every tab of the template
+                          <span className="self-start">
+                            <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
+                              Set an enrollment date for every user on each tab of the generated template: Frontline Workers, Attendance Markers and Attendance Approvers.
                             </span>
-                            <InfoTooltip label={`Where to set enrollment dates for ${e.name}`}>
-                              Add a date for each user on the Frontline Workers, Attendance Markers and Attendance Approvers tabs.
-                            </InfoTooltip>
                           </span>
                         )}
-                        <span className="self-center">
-                          <span className="inline-block whitespace-nowrap rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                            Set in the template · optional
+                        <span className="self-start">
+                          <span className="inline-block rounded-xs bg-muted px-2 py-1 text-xs font-semibold text-foreground">
+                            Add in the template only for users who stop early.
                           </span>
                         </span>
                       </EventRow>
