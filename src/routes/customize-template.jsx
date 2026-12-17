@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -489,6 +489,7 @@ export default function CustomizeTemplate() {
       return s ? { name: e.name, picked: true, from: s.from, to: s.to } : { ...e, picked: false };
     }),
   );
+  const [windowInfoOpen, setWindowInfoOpen] = useState(true);
   const [setups, setSetups] = useState(() => Object.fromEntries(saved.map((s) => [s.name, s.setup])));
   // Boundary levels are asked once for the whole template: every register covers one boundary, or a group of boundaries, at these levels.
   const [sharedLevels, setSharedLevels] = useState(() => first?.levels ?? []);
@@ -723,7 +724,19 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">When do check-in and check-out happen?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Set the check-in time and who records check-out for each session.</p>
-                  <AlertCard className="mt-4" variant="default" label="Info" text="Attendance can be marked only while the check-in window is open. Once the window closes, attendance can no longer be marked for that session." textStyle={{ color: "#363636" }} />
+                  {windowInfoOpen && (
+                    <div className="relative mt-4">
+                      <AlertCard variant="default" label="Info" text="Attendance can be marked only while the check-in window is open. Once the window closes, attendance can no longer be marked for that session." textStyle={{ color: "#363636", paddingRight: "2rem" }} />
+                      <button
+                        type="button"
+                        onClick={() => setWindowInfoOpen(false)}
+                        aria-label="Close info"
+                        className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
                   {!single && sameFreq && <SameCheckbox label={SAME_LABEL.record} checked={recordMode === "same"} onChange={(on) => setRecordMode(on ? "same" : "different")} />}
                   <div>
                     {(() => {
