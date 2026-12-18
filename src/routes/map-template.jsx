@@ -6,7 +6,7 @@ import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { Checkbox, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { attendanceActions, getRegisters, getState, useAttendanceStore } from "@/lib/attendance-store";
 import { AlertCard } from "@egovernments/digit-ui-components";
-import { DigitSelect, EventRow, EventTable, MultiSelect, Stepper, req } from "./customize-template";
+import { DigitSelect, EventRow, EventTable, MultiSelect, SameCheckbox, Stepper, req } from "./customize-template";
 
 // Steps: 0 registers, 1 dates (enrollment set here, de-enrollment explained), 2 team code.
 // De-enrollment date and team code are not set here: they are explained, then filled in the template.
@@ -241,14 +241,22 @@ export default function MapTemplate() {
   const [enrollmentDate, setEnrollmentDate] = useState(saved?.enrollmentDate ?? "");
   const [eventDates, setEventDates] = useState(saved?.eventDates ?? {});
   const [eventModes, setEventModes] = useState(saved?.eventModes ?? {});
+  // "Same for all events" is ticked by default, like the checkboxes in the template setup.
+  const [datesMode, setDatesMode] = useState(saved?.datesMode ?? "same");
   const [teamInfoOpen, setTeamInfoOpen] = useState(true);
   const modeOf = (e) => eventModes[e.name] || SAME_FOR_USERS;
   const oneDate = enrollmentDate || "2026-02-12";
   const dateOf = (e) => eventDates[e.name] || e.from;
   // Each event has its own enrollment date; registers without an event share one date.
   const useOne = !events.length;
+  // Ticked: one row for all events, running from the first event's start to the last event's end.
+  const sameDates = events.length > 1 && datesMode === "same";
+  const allEvents = events.length ? { name: "All events", from: events.map((e) => e.from).sort()[0], to: events.map((e) => e.to).sort().at(-1) } : null;
+  const dateRows = sameDates ? [allEvents] : events;
+  const modeFor = (e) => (sameDates ? modeOf(allEvents) : modeOf(e));
+  const dateFor = (e) => (sameDates ? dateOf(allEvents) : dateOf(e));
   const eventError = (e) => (modeOf(e) === PER_USER ? "" : dateOf(e) < e.from || dateOf(e) > e.to ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.` : "");
-  const datesValid = useOne ? !!oneDate : events.every((e) => !eventError(e));
+  const datesValid = useOne ? !!oneDate : dateRows.every((e) => !eventError(e));
   const canContinue = step === 0 ? selected.length > 0 : step === 1 ? datesValid : true;
 
   const next = () => {
@@ -257,8 +265,9 @@ export default function MapTemplate() {
     attendanceActions.setMappingOptions({
       enrollment: PER_EVENT,
       enrollmentDate: oneDate,
-      eventDates: Object.fromEntries(events.filter((e) => modeOf(e) === SAME_FOR_USERS).map((e) => [e.name, dateOf(e)])),
-      eventModes: Object.fromEntries(events.map((e) => [e.name, modeOf(e)])),
+      datesMode,
+      eventDates: Object.fromEntries(events.filter((e) => modeFor(e) === SAME_FOR_USERS).map((e) => [e.name, dateFor(e)])),
+      eventModes: Object.fromEntries(events.map((e) => [e.name, modeFor(e)])),
     });
     if (single) return void withLoader("Generating your user mapping template…", null, 1800).then(() => navigate(`/attendance/upload-mapping?register=${single}`));
     navigate("/attendance/map-summary");
@@ -337,11 +346,13 @@ export default function MapTemplate() {
                     hint="The campaign start date is selected by default. You can change it if needed."
                   />
                 ) : (
+                  <>
+                  {events.length > 1 && <SameCheckbox label="Use the same enrollment date for all events" checked={datesMode === "same"} onChange={(on) => setDatesMode(on ? "same" : "different")} />}
                   <EventTable
                     columns={["Event", req("Enrollment date is"), "Enrollment date", <span className="-my-2.5 block border-l border-border py-2.5 pl-4">De-enrollment date</span>]}
                     template={DATE_TABLE}
                   >
-                    {events.map((e) => (
+                    {dateRows.map((e) => (
                       <EventRow key={e.name} template={DATE_TABLE}>
                         <span className="self-center text-sm font-semibold text-foreground">
                           {e.name}
@@ -385,6 +396,7 @@ export default function MapTemplate() {
                       </EventRow>
                     ))}
                   </EventTable>
+                  </>
                 )}
 
                 {!events.length && <AlertCard

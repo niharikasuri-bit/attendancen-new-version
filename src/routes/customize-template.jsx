@@ -442,7 +442,7 @@ export const req = (text) => {
   );
 };
 
-function SameCheckbox({ label, checked, onChange }) {
+export function SameCheckbox({ label, checked, onChange }) {
   return (
     // Only the box itself toggles; the row and its text are not clickable.
     <div className={`mt-5 flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left ${checked ? "border-[#F2D5C7] bg-[#FBEEE8]" : "border-[#D6D5D4] bg-[#FAFAFA]"}`}>
