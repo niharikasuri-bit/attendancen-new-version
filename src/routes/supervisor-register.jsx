@@ -5,8 +5,8 @@ import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Alert, FolderTabs, MarkChip, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
-import { CheckDayDialog, Evidence } from "@/components/check-day-dialog";
-import { DAYS, EDIT_REASONS, PERIOD, PERIODS, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, daysOf, issuesOf, markOf, periodOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
+import { Evidence, JudgeDialog } from "@/components/check-day-dialog";
+import { DAYS, DAY_RULE, EDIT_REASONS, SESSIONS, PERIOD, PERIODS, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, daysOf, evidenceOf, issuesOf, markLabel, money, rateOf, markOf, periodOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
 import { downloadSimpleSheet } from "@/lib/templates";
 
 const th = "px-3 py-3 text-sm font-bold text-heading";
@@ -15,7 +15,7 @@ const primaryButton =
   "inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const outlineButton =
   "inline-flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-const label = (v) => (v === "P" ? "Present" : "Absent");
+const label = (v) => markLabel(v);
 const stamp = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -42,7 +42,7 @@ function EditDialog({ cell, onClose, onSaved }) {
           {cell.worker.name}, {DAYS[cell.day - 1].date} 2026. Marked {label(cell.value)}
           {cell.edited ? " after an earlier change" : ` by ${cell.reg.marker}`}.
         </DialogDescription>
-        <Evidence reg={cell.reg} worker={cell.worker} day={cell.day} value={cell.value} />
+        <Evidence reg={cell.reg} worker={cell.worker} day={cell.day} value={cell.value} edit={cell.edit} />
         {cell.readOnly ? (
           <div className="mt-2 grid">
             <button type="button" onClick={onClose} className={outlineButton}>
@@ -253,7 +253,7 @@ function WorkerDialog({ reg, worker, onClose, onSaved }) {
   );
 }
 
-function Grid({ reg, store, period, onEdit, onWorker, locked }) {
+function Grid({ reg, store, period, onEdit, onJudge, onWorker, locked }) {
   const days = daysOf(period);
   const workerEdits = !locked && period.state === "running";
   const [onlyAbsent, setOnlyAbsent] = useState(false);
@@ -288,13 +288,14 @@ function Grid({ reg, store, period, onEdit, onWorker, locked }) {
                   {d.n === TODAY && <span className="block text-[11px] font-semibold text-primary">Today</span>}
                 </th>
               ))}
-              <th scope="col" className={`${th} text-right`}>Days present</th>
+              <th scope="col" className={`${th} text-right`}>Days</th>
+              <th scope="col" className={`${th} text-right`}>Payable</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={days.length + 2} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                <td colSpan={days.length + 3} className="px-4 py-8 text-center text-sm text-muted-foreground">
                   No worker in this register has an absence.
                 </td>
               </tr>
@@ -330,11 +331,19 @@ function Grid({ reg, store, period, onEdit, onWorker, locked }) {
                     ) : value ? (
                       <button
                         type="button"
-                        onClick={() => onEdit({ reg, worker: w, day: d.n, value, edited, readOnly: locked })}
-                        aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. ${locked ? "See details" : "See details or change"}`}
+                        onClick={() =>
+                          value === "O" && !locked
+                            ? onJudge({ reg, worker: w, day: d.n, mark: { value } })
+                            : onEdit({ reg, worker: w, day: d.n, value, edited, readOnly: locked, edit: store.edits.find((e) => e.register === reg.id && e.worker === w.id && e.day === d.n) })
+                        }
+                        aria-label={`${w.name}, ${d.date}: ${label(value)}${edited ? ", changed" : ""}. ${value === "O" && !locked ? "Judge this day" : locked ? "See details" : "See details or change"}`}
                         title={label(value)}
                         className={`group inline-flex h-8 w-10 items-center justify-center gap-0.5 rounded-sm text-sm font-bold hover:ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
-                          value === "P" ? "bg-[#F1FFF8] text-[#00703C] hover:ring-[#00703C]" : "bg-[#FFF4F4] text-[#B91900] hover:ring-[#B91900]"
+                          value === "P"
+                            ? "bg-[#F1FFF8] text-[#00703C] hover:ring-[#00703C]"
+                            : value === "O"
+                              ? "border border-[#9E5F00] bg-[#FFF9F0] text-[#7A4D00] hover:ring-[#9E5F00]"
+                              : "bg-[#FFF4F4] text-[#B91900] hover:ring-[#B91900]"
                         }`}
                       >
                         <span aria-hidden="true">{value}</span>
@@ -348,13 +357,14 @@ function Grid({ reg, store, period, onEdit, onWorker, locked }) {
                 <td className={`${td} text-right tabular-nums`}>
                   {marks.filter((m) => m.value === "P").length} of {marks.filter((m) => !m.off && m.d.n <= TODAY).length}
                 </td>
+                <td className={`${td} text-right tabular-nums`}>{money(marks.filter((m) => m.value === "P").length * rateOf(w.role))}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className="font-bold text-[#00703C]">P</span> Present · <span className="font-bold text-[#B91900]">A</span> Absent · <Pencil className="size-3" aria-hidden="true" /> Changed by
+        <span className="font-bold text-[#00703C]">P</span> Present · <span className="font-bold text-[#B91900]">A</span> Absent · <span className="font-bold text-[#7A4D00]">O</span> Outside the rule ({DAY_RULE.toLowerCase().replace(".", "")}) · <Pencil className="size-3" aria-hidden="true" /> Changed by
         you · – Not on this register that day
       </p>
     </div>
@@ -442,7 +452,7 @@ export default function SupervisorRegister() {
   const [tab, setTab] = useState("grid");
   const [cell, setCell] = useState(null);
   const [worker, setWorker] = useState(null);
-  const [check, setCheck] = useState(null);
+  const [judge, setJudge] = useState(null);
   const [toast, setToast] = useState("");
   const closeToast = useCallback(() => setToast(""), []);
   const reg = SUP_REGISTERS.find((r) => r.id === registerId);
@@ -452,7 +462,7 @@ export default function SupervisorRegister() {
   const running = period.state === "running";
   const days = daysOf(period);
   const locked = status.state === "approved";
-  const toCheck = locked ? [] : issuesOf(store, reg, period).filter((i) => i.type !== "missing");
+  const toCheck = locked ? [] : issuesOf(store, reg, period);
   const download = () => {
     const ws = workersOf(store, reg);
     const rows = ws.map((w) => [w.name, w.role, ...days.map((d) => { const m = markOf(store, reg, w, d.n); return m.off ? "Not on register" : m.value ? label(m.value) : ""; }), w.notes.join("; ")]);
@@ -463,6 +473,25 @@ export default function SupervisorRegister() {
       user: SUPERVISOR.name,
       role: SUPERVISOR.role,
     });
+  };
+  // Evidence report: one row per worker per day per session, as in the Configure to Paid prototype.
+  const downloadEvidence = () => {
+    const out = [];
+    for (const w of workersOf(store, reg))
+      for (const d of days) {
+        const m = markOf(store, reg, w, d.n);
+        if (m.off || !m.value) continue;
+        const ev = evidenceOf(reg, w, d.n, m.value);
+        const ed = store.edits.find((e) => e.register === reg.id && e.worker === w.id && e.day === d.n);
+        for (const se of ev.sessions)
+          out.push([ev.entry, reg.id, reg.boundary, d.date, w.id, w.name, w.role, se.name, se.present ? "Present" : "Absent", se.in ?? "", se.out ?? "", se.late ? "Late" : se.present ? "Yes" : "",
+            se.face ? Math.max(...se.face.scores) : "", se.face ? se.face.scores.join(" / ") : "", se.face?.pin ? "Yes" : se.face ? "No" : "",
+            se.loc ? `${se.loc.lat}, ${se.loc.lng}` : "", se.loc ? (se.loc.inside ? "Inside" : `${se.loc.km} km outside`) : "",
+            label(m.value), ed ? "Yes" : "No", ed?.by ?? "", ed?.reason ?? "", ev.rate, m.value === "P" ? ev.rate : 0]);
+      }
+    downloadSimpleSheet(`Evidence_${reg.boundary}_${reg.team.replace(" ", "")}_${period.label.replace(" ", "")}.xlsx`, "Evidence",
+      ["Entry ID", "Register ID", "Boundary", "Date", "User ID", "Worker", "Role", "Session", "Session status", "Time in", "Time out", "Within window", "Best match %", "Every attempt", "PIN fallback used", "Location", "Against boundary", "Day", "Edited", "Edited by", "Edit reason", "Daily rate", "Payable"],
+      out, { action: "Evidence Report Downloaded", register: reg.id, details: `${reg.boundary}, ${reg.team} evidence for ${period.label}.`, user: SUPERVISOR.name, role: SUPERVISOR.role });
   };
   const changes = (store.log ?? []).filter((e) => e.register === reg.id).length + (store.roster ?? []).filter((c) => c.register === reg.id || c.to === reg.id).length;
   const tabs = [
@@ -487,9 +516,14 @@ export default function SupervisorRegister() {
               ))}
             </div>
           </div>
-          <button type="button" onClick={download} className={`${outlineButton} gap-2`}>
-            <Download className="size-5" aria-hidden="true" /> Download Register
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={downloadEvidence} className={`${outlineButton} gap-2`}>
+              <Download className="size-5" aria-hidden="true" /> Evidence Report
+            </button>
+            <button type="button" onClick={download} className={`${outlineButton} gap-2`}>
+              <Download className="size-5" aria-hidden="true" /> Download Register
+            </button>
+          </div>
         </div>
 
         <nav aria-label="Billing period" className="flex flex-wrap gap-2">
@@ -520,15 +554,10 @@ export default function SupervisorRegister() {
             {status.comment && <span className="block">Comment: {status.comment}</span>}
           </Alert>
         )}
-        {running && !st.markedToday && (
-          <Alert tone="error" title="Today Not Submitted">
-            {reg.marker} has not submitted today's attendance ({DAYS[TODAY - 1].date}) for this team yet.
-          </Alert>
-        )}
 
         {toCheck.length > 0 && (
-          <Alert tone="warning" title={`${toCheck.length} ${toCheck.length === 1 ? "Day" : "Days"} to Check`}>
-            <span>Check {toCheck.length === 1 ? "this day" : "these days"} before you approve this register.</span>
+          <Alert tone="warning" title={`${toCheck.length} ${toCheck.length === 1 ? "Day" : "Days"} Outside the Rule`}>
+            <span>{DAY_RULE} Accept or reject {toCheck.length === 1 ? "this day" : "each day"}, with a reason, before the register can be approved.</span>
             <ul className="mt-3 grid gap-2">
               {toCheck.map((it) => (
                 <li key={it.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-white px-4 py-2.5">
@@ -536,10 +565,10 @@ export default function SupervisorRegister() {
                     <b>
                       {it.worker.name}, {DAYS[it.day - 1].date}
                     </b>{" "}
-                    · {it.what}
+                    · Present for {SESSIONS.filter((_, i) => it.sessions[i]).join(", ")} only
                   </span>
-                  <button type="button" onClick={() => setCheck(it)} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`} className={outlineButton}>
-                    Check This Day
+                  <button type="button" onClick={() => setJudge(it)} aria-label={`Judge this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`} className={outlineButton}>
+                    Judge This Day
                   </button>
                 </li>
               ))}
@@ -551,21 +580,21 @@ export default function SupervisorRegister() {
           <StatStrip>
             <Stat label="Workers" value={st.workers} />
             <Stat label="Days marked" value={`${st.daysMarked} of ${days.length}`} />
-            {running && <Stat label="Marked today" value={st.markedToday ? `${st.markedToday} of ${st.workers}` : "Not submitted"} tone={st.markedToday < st.workers ? "error" : undefined} />}
             <Stat label="Present days" value={st.present} />
-            <Stat label="Absent days" value={st.absent} />
+            <Stat label="Outside the rule" value={st.outside} tone={st.outside ? "error" : undefined} />
             <Stat label="Your changes" value={st.edits} />
+            <Stat label="Payable" value={money(st.payable)} />
           </StatStrip>
         </div>
 
         <section aria-label="Register" className="mt-2">
           <FolderTabs tabs={tabs} active={tab} onChange={setTab} idPrefix="reg" />
           <div id="reg-panel" role="tabpanel" aria-labelledby={`reg-tab-${tab}`} className="rounded-b-xl rounded-tr-xl border border-border bg-card px-6 py-5">
-            {tab === "grid" ? <Grid reg={reg} store={store} period={period} onEdit={setCell} onWorker={setWorker} locked={locked} /> : <ChangeLog reg={reg} store={store} />}
+            {tab === "grid" ? <Grid reg={reg} store={store} period={period} onEdit={setCell} onJudge={setJudge} onWorker={setWorker} locked={locked} /> : <ChangeLog reg={reg} store={store} />}
           </div>
         </section>
         {cell && <EditDialog cell={cell} onClose={() => setCell(null)} onSaved={setToast} />}
-        {check && <CheckDayDialog item={check} onClose={() => setCheck(null)} onSaved={setToast} />}
+        {judge && <JudgeDialog item={judge} onClose={() => setJudge(null)} onSaved={setToast} />}
         {worker && <WorkerDialog reg={reg} worker={worker} onClose={() => setWorker(null)} onSaved={setToast} />}
       </SupervisorLayout>
       <Toast text={toast} onClose={closeToast} />

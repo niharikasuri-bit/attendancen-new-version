@@ -27,12 +27,12 @@ export const FULL_DAY_HOURS = 6;
 
 export const SESSION = { opens: "06:30", closes: "12:00", checkOutBy: "Attendee" };
 
+/** Reasons for changing a day, as in the Configure to Paid prototype. */
 export const EDIT_REASONS = [
-  "Network outage at the hub",
-  "Marked wrong by mistake",
-  "Worker was on approved duty elsewhere",
-  "Face check failed, identity confirmed in person",
-  "Other",
+  "Worker was present; phone had no network",
+  "Marked by mistake",
+  "Confirmed absent by the hub",
+  "Face check failed but identity confirmed in person",
 ];
 
 const team = (prefix, names, roles) => names.map((name, i) => ({ id: `${prefix}-${String(i + 1).padStart(2, "0")}`, name, role: roles[i] ?? "Distributor" }));
@@ -75,12 +75,12 @@ const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
 function seedMark(reg, worker, day) {
   if (day > TODAY) return null;
   if (day === TODAY && reg.team === "Team 16") return null; // Team 16 has not submitted today yet
-  if (FLAGS.some((f) => f.register === reg.id && f.worker === worker.id && f.day === day)) return "P";
+  if (RULE_DAYS.some((f) => f.register === reg.id && f.worker === worker.id && f.day === day)) return "O";
   return hash(`${worker.id}-${day}`) % 9 === 0 ? "A" : "P";
 }
 
-const KEY = "attendanceNewVersionSupervisor2";
-const EMPTY = { edits: [], own: {}, log: [], roster: [], status: {}, checked: [], reminded: [] };
+const KEY = "attendanceNewVersionSupervisor3";
+const EMPTY = { edits: [], own: {}, log: [], roster: [], status: {} };
 let state = EMPTY;
 let loaded = false;
 const listeners = new Set();
@@ -150,6 +150,8 @@ export function registerStats(s, reg, period = PERIOD) {
   const days = daysOf(period);
   let present = 0;
   let absent = 0;
+  let outside = 0;
+  let payable = 0;
   let markedToday = 0;
   let absentToday = 0;
   const workers = workersOf(s, reg);
@@ -158,7 +160,11 @@ export function registerStats(s, reg, period = PERIOD) {
     for (const d of days) {
       if (d.n <= TODAY && onRegister(w, d.n) && !markOf(s, reg, w, d.n).value) missing++;
       const m = markOf(s, reg, w, d.n).value;
-      if (m === "P") present++;
+      if (m === "P") {
+        present++;
+        payable += rateOf(w.role);
+      }
+      if (m === "O") outside++;
       if (m === "A") absent++;
       if (d.n === TODAY && m) markedToday++;
       if (d.n === TODAY && m === "A") absentToday++;
@@ -168,72 +174,81 @@ export function registerStats(s, reg, period = PERIOD) {
   const edits = s.edits.filter((e) => e.register === reg.id && inPeriod(e.day)).length + (s.roster ?? []).filter((c) => c.register === reg.id && inPeriod(c.from)).length;
   const last = Math.min(TODAY, period.days[period.days.length - 1]);
   const people = workers.filter((w) => onRegister(w, last) || days.some((d) => d.n <= TODAY && onRegister(w, d.n)));
-  return { present, absent, markedToday, absentToday, daysMarked, daysSoFar: days.filter((d) => d.n <= TODAY).length, edits, attendees: people.length, workers: workers.filter((w) => w.until == null || w.until >= TODAY).length, ready: missing === 0 };
+  return { present, absent, markedToday, absentToday, daysMarked, daysSoFar: days.filter((d) => d.n <= TODAY).length, edits, outside, payable, attendees: people.length, workers: workers.filter((w) => w.until == null || w.until >= TODAY).length, ready: missing === 0 && outside === 0 };
 }
 
-/**
- * Days the rule could not settle on its own: the face check did not pass, the day was shorter
- * than a full day, or it was marked outside the register's area. Each needs the supervisor to
- * keep it or change it, with a reason.
+/*
+ * From the PRD and the Configure to Paid prototype:
+ * - Two sessions a day; a full day needs both (the prototype's default day rule).
+ * - A day that does not meet the rule is "Outside the rule": the proximity supervisor
+ *   accepts it (it counts and reaches the bill) or rejects it (it does not), with a reason.
+ * - Face check at 85% with PIN fallback; check-in window opens 06:30.
+ * - Daily rates are the prototype's defaults (USD 12 a day, shares by role).
  */
-export const FLAGS = [
-  { register: "WR/2026-27/07/01/000360", worker: "W14-04", day: 2, type: "face", what: "Face did not match (best 61% against 75%). Zainab Garba used the worker's PIN instead.", ev: { face: { scores: [58, 61, 55], pin: true } } },
-  { register: "WR/2026-27/07/01/000361", worker: "W15-03", day: 5, type: "rule", what: "Worked 1 h 25 min (11:40 to 13:05). A full day needs 6 hours.", ev: { in: "11:40", out: "13:05" } },
-  { register: "WR/2026-27/07/01/000362", worker: "W16-02", day: 6, type: "place", what: "Marked 3.2 km outside Tilden Fulani.", ev: { loc: { inside: false, km: 3.2 } } },
-  { register: "WR/2026-27/07/01/000360", worker: "W14-06", day: 9, type: "face", what: "No face check. Zainab Garba marked this day without a photo.", ev: { face: null } },
-  { register: "WR/2026-27/07/01/000361", worker: "W15-05", day: 10, type: "rule", what: "Worked 3 h 20 min (08:10 to 11:30). A full day needs 6 hours.", ev: { in: "08:10", out: "11:30" } },
+export const SESSIONS = ["Session 1", "Session 2"];
+export const DAY_RULE = "A full day needs both sessions.";
+export const THRESHOLD = 85;
+export const WINDOW_OPENS = "06:30";
+const RATE = { Distributor: 12, Registrar: 10, "Field support": 10 };
+export const rateOf = (role) => RATE[role] ?? 12;
+export const money = (n) => `$${Number(n).toLocaleString("en-US")}`;
+
+/** Days where the worker was present for one session only. */
+export const RULE_DAYS = [
+  { register: "WR/2026-27/07/01/000360", worker: "W14-04", day: 2, sessions: [true, false] },
+  { register: "WR/2026-27/07/01/000361", worker: "W15-03", day: 5, sessions: [true, false] },
+  { register: "WR/2026-27/07/01/000362", worker: "W16-02", day: 6, sessions: [false, true] },
+  { register: "WR/2026-27/07/01/000360", worker: "W14-06", day: 9, sessions: [false, true] },
+  { register: "WR/2026-27/07/01/000361", worker: "W15-05", day: 10, sessions: [true, false] },
 ];
-const flagOf = (regId, workerId, day) => FLAGS.find((f) => f.register === regId && f.worker === workerId && f.day === day);
+const ruleDay = (regId, workerId, day) => RULE_DAYS.find((f) => f.register === regId && f.worker === workerId && f.day === day);
+export const markLabel = (v) => (v === "P" ? "Present" : v === "A" ? "Absent" : v === "O" ? "Outside the rule" : "Not marked");
 
 const pad = (n) => String(n).padStart(2, "0");
-/** What is behind one marked day: times, the face check attempt by attempt, and where it was marked. */
-export function evidenceOf(reg, worker, day) {
-  const h = hash(`${worker.id}-${day}-ev`);
-  const f = flagOf(reg.id, worker.id, day);
-  const inMin = 6 * 60 + 30 + (h % 55);
-  const outMin = 17 * 60 + (h % 50);
-  const base = {
-    in: `${pad(Math.floor(inMin / 60))}:${pad(inMin % 60)}`,
-    out: `${pad(Math.floor(outMin / 60))}:${pad(outMin % 60)}`,
-    face: { scores: [86 + (h % 11)], pin: false },
-    threshold: 75,
-    loc: { inside: true, accuracy: 4 + (h % 9), lat: (10.3 + (h % 97) / 1000).toFixed(4), lng: (9.1 + (h % 89) / 1000).toFixed(4) },
-  };
-  const ev = { ...base, ...(f?.ev ?? {}), loc: { ...base.loc, ...(f?.ev?.loc ?? {}) } };
-  const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  const mins = toMin(ev.out) - toMin(ev.in);
-  return { ...ev, hours: `${Math.floor(mins / 60)} h ${pad(mins % 60)} min`, fullDay: mins >= FULL_DAY_HOURS * 60, flag: f ?? null };
+const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+/** What is behind one day, session by session: times, the face check attempt by attempt, where it was marked. */
+export function evidenceOf(reg, worker, day, value) {
+  const rd = ruleDay(reg.id, worker.id, day);
+  const present = rd ? rd.sessions : value === "A" || !value ? [false, false] : [true, true];
+  const sessions = SESSIONS.map((name, i) => {
+    const h = hash(`${worker.id}-${day}-${i}`);
+    if (!present[i]) return { name, present: false };
+    const inMin = (i ? 13 * 60 + 5 : 6 * 60 + 40) + (h % 40);
+    const outMin = (i ? 17 * 60 + 10 : 12 * 60 + 5) + ((h >>> 3) % 35);
+    const pin = h % 13 === 0;
+    const scores = pin ? [62 + (h % 15), 58 + (h % 19)] : h % 5 === 0 ? [70 + (h % 14), 86 + (h % 12)] : [86 + (h % 13)];
+    const inside = h % 17 !== 0;
+    return {
+      name,
+      present: true,
+      in: hhmm(inMin),
+      out: hhmm(outMin),
+      duration: `${Math.floor((outMin - inMin) / 60)} h ${pad((outMin - inMin) % 60)} min`,
+      late: i === 0 && inMin > 6 * 60 + 30 + 60,
+      face: { scores, pin },
+      loc: { lat: (10.3 + (h % 97) / 1000).toFixed(4), lng: (9.1 + (h % 89) / 1000).toFixed(4), accuracy: 4 + (h % 9), inside, km: inside ? 0 : 1 + (h % 30) / 10 },
+    };
+  });
+  const h = hash(`${worker.id}-${day}-d`);
+  return { sessions, deliveries: present[0] ? 34 + (h % 48) : 0, rate: rateOf(worker.role), entry: `${reg.id.replace(/\D/g, "")}-${worker.id}-D${day}` };
 }
 
 const dayKey = (reg, worker, day) => `${reg}|${worker}|${day}`;
 
-/**
- * Everything that needs the proximity supervisor before a register can be approved for a period:
- * a team that has not submitted today, days the rule could not settle, and today's absences.
- * Items they have checked drop off. Not-submitted items stay until the team submits.
- */
+/** Days outside the rule that the proximity supervisor has not judged yet. A register cannot be approved until there are none. */
 export function issuesOf(s, reg, period = PERIOD) {
-  const out = [];
-  const st = registerStats(s, reg, period);
   const workers = workersOf(s, reg);
-  const done = new Set(s.checked ?? []);
-  const running = period.state === "running";
-  if (running && !st.markedToday) out.push({ id: `ns|${reg.id}`, type: "missing", reg, period, reminded: (s.reminded ?? []).includes(reg.id) });
-  for (const f of FLAGS.filter((f) => f.register === reg.id && period.days.includes(f.day) && f.day <= TODAY)) {
+  const out = [];
+  for (const f of RULE_DAYS.filter((f) => f.register === reg.id && period.days.includes(f.day) && f.day <= TODAY)) {
     const w = workers.find((x) => x.id === f.worker);
-    if (!w || done.has(dayKey(reg.id, w.id, f.day))) continue;
-    out.push({ id: dayKey(reg.id, w.id, f.day), type: f.type, reg, period, worker: w, day: f.day, what: f.what, mark: markOf(s, reg, w, f.day) });
+    if (!w) continue;
+    const mark = markOf(s, reg, w, f.day);
+    if (mark.value !== "O") continue;
+    out.push({ id: dayKey(reg.id, w.id, f.day), type: "rule", reg, period, worker: w, day: f.day, sessions: f.sessions, mark });
   }
-  if (running)
-    for (const w of workers) {
-      const m = markOf(s, reg, w, TODAY);
-      if (m.value !== "A" || done.has(dayKey(reg.id, w.id, TODAY))) continue;
-      out.push({ id: dayKey(reg.id, w.id, TODAY), type: "absent", reg, period, worker: w, day: TODAY, what: `Marked Absent by ${reg.marker} today.`, mark: m });
-    }
   return out;
 }
 
-/** Stamps use the prototype's "today" (11 Jul 2026) with the real time of day, so dates line up with the periods. */
 const nowStamp = () => {
   const d = new Date();
   return `2026-07-${String(TODAY).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:00`;
@@ -250,9 +265,9 @@ export const supervisorActions = {
     save({ edits, log: [entry, ...(s.log ?? [])] });
     attendanceActions.log([
       {
-        action: "Attendance Edited",
+        action: from === "O" ? "Day Judged" : "Attendance Edited",
         register: reg.id,
-        details: `${worker.name}, ${DAYS[day - 1].date}: ${from === "P" ? "Present" : "Absent"} to ${to === "P" ? "Present" : "Absent"}. Reason: ${reason}${note ? ` (${note})` : ""}`,
+        details: `${worker.name}, ${DAYS[day - 1].date}: ${from === "O" ? `Outside the rule, ${to === "P" ? "accepted" : "rejected"}` : `${markLabel(from)} to ${markLabel(to)}`}. Reason: ${reason}${note ? ` (${note})` : ""}`,
         user: SUPERVISOR.name,
         role: SUPERVISOR.role,
       },
@@ -304,16 +319,6 @@ export const supervisorActions = {
         role: SUPERVISOR.role,
       })),
     );
-  },
-  /** The supervisor has looked at a flagged day and kept or changed it. */
-  checkDay({ reg, worker, day }) {
-    const s = get();
-    save({ checked: [...new Set([...(s.checked ?? []), dayKey(reg.id, worker.id, day)])] });
-  },
-  remind(reg) {
-    const s = get();
-    save({ reminded: [...new Set([...(s.reminded ?? []), reg.id])] });
-    attendanceActions.log([{ action: "Reminder Sent", register: reg.id, details: `${reg.marker} reminded to submit today's attendance for ${reg.boundary}, ${reg.team}.`, user: SUPERVISOR.name, role: SUPERVISOR.role }]);
   },
   checkIn(method) {
     const s = get();

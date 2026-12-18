@@ -1,22 +1,66 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
-import { BellRing, CalendarClock, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, Hourglass, MapPin, ScanFace, UserX } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Check, ChevronRight, Download } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { CheckDayDialog } from "@/components/check-day-dialog";
-import { Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
-import { DAYS, PERIODS, SESSION, TODAY, SUP_REGISTERS, SUPERVISOR, issuesOf, registerStats, statusOf, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
+import { JudgeDialog } from "@/components/check-day-dialog";
+import { Alert, FolderTabs, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
+import {
+  DAYS,
+  DAY_RULE,
+  PERIODS,
+  SESSIONS,
+  SUP_REGISTERS,
+  SUPERVISOR,
+  TODAY,
+  daysOf,
+  issuesOf,
+  markLabel,
+  markOf,
+  money,
+  registerStats,
+  statusOf,
+  supervisorActions,
+  useSupervisorStore,
+  workersOf,
+} from "@/lib/supervisor-data";
+import { downloadSimpleSheet } from "@/lib/templates";
 
-// The proximity supervisor's work (PRD: review mid-period, then approve per LGA per period).
-// First what needs them, then the registers of a closed period that are clean and ready to approve,
-// then the running period, which can be fixed but not approved until it closes.
+// The proximity supervisor's work, as the PRD sets it out in two parts:
+// Review mid-period (correct who is on a register, judge the days outside the rule)
+// and Approve (one approval and one download per LGA per period; approval closes the period).
 // Their own attendance is a separate place in the side menu (/supervisor/me).
 const primaryButton =
-  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground";
 const outlineButton =
-  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const th = "px-4 py-3 text-sm font-bold text-heading";
 const td = "px-4 py-3 text-sm text-foreground";
+const regName = (r) => `${r.boundary}, ${r.team}`;
+const regLink = (r, period) => `/supervisor/registers/${encodeURIComponent(r.id)}?period=${period.k}`;
+const chip = (cls, text) => <span className={`rounded-xs px-2 py-0.5 text-xs font-semibold ${cls}`}>{text}</span>;
+const OK = "bg-[#F1FFF8] text-[#00703C]";
+const WARN = "bg-[#FFF9F0] text-[#7A4D00]";
+const INFO = "bg-chip text-heading";
+
+/** One file for the registers and period chosen: one row per worker per day, as the attendance export. */
+function exportAttendance(store, regs, period, name) {
+  const days = daysOf(period).filter((d) => d.n <= TODAY);
+  const rows = [];
+  for (const r of regs)
+    for (const w of workersOf(store, r))
+      for (const d of days) {
+        const m = markOf(store, r, w, d.n);
+        if (m.off) continue;
+        rows.push([r.id, r.boundary, r.team, period.label, d.date, w.id, w.name, w.role, m.value ? markLabel(m.value) : "Not marked", m.edited ? "Yes" : "No"]);
+      }
+  downloadSimpleSheet(name, "Attendance", ["Register ID", "Boundary", "Team", "Period", "Date", "User ID", "Worker", "Role", "Attendance", "Edited"], rows, {
+    action: "Register Downloaded",
+    details: `${regs.length} ${regs.length === 1 ? "register" : "registers"} downloaded for ${period.label}.`,
+    user: SUPERVISOR.name,
+    role: SUPERVISOR.role,
+  });
+}
 
 /** Checkbox drawn like the ones on View Register: orange tick on white. */
 function Tick({ checked, disabled, onChange, label }) {
@@ -48,20 +92,23 @@ function ApproveDialog({ rows, period, onClose, onSaved }) {
   const one = rows.length === 1;
   const days = rows.reduce((n, x) => n + x.st.present, 0);
   const people = rows.reduce((n, x) => n + x.st.attendees, 0);
-  const checked = rows.reduce((n, x) => n + x.checked, 0);
+  const judged = rows.reduce((n, x) => n + x.judged, 0);
+  const value = rows.reduce((n, x) => n + x.st.payable, 0);
   const edits = rows.reduce((n, x) => n + x.st.edits, 0);
   const regs = rows.map((x) => x.r);
   const terms = [
     <>
       I have reviewed <b>{days} present days</b> across <b>{people} workers</b> on {one ? "1 register" : `${rows.length} registers`} for {period.label}, {period.from} - {period.to}.
     </>,
-    checked ? (
-      <>
-        I have checked the <b>{checked}</b> {checked === 1 ? "day" : "days"} the rule could not settle: face checks, short days and marks outside the area.
-      </>
-    ) : (
-      <>No day on {one ? "this register" : "these registers"} was flagged for a second look.</>
-    ),
+    <>
+      I have seen the evidence behind each marked day: times, face checks and where it was marked
+      {judged ? (
+        <>
+          , and judged the <b>{judged}</b> {judged === 1 ? "day" : "days"} outside the rule
+        </>
+      ) : null}
+      .
+    </>,
     edits ? (
       <>
         I accept the <b>{edits}</b> {edits === 1 ? "change" : "changes"} made after marking, each with a logged reason.
@@ -69,6 +116,9 @@ function ApproveDialog({ rows, period, onClose, onSaved }) {
     ) : (
       <>No day was changed after it was marked.</>
     ),
+    <>
+      I accept this becomes the basis of payment: <b>{money(value)}</b> at the rates in force for {period.label}.
+    </>,
     <>I understand attendance and workers can no longer be changed for {period.label} once approved, and the days go to the bill.</>,
   ];
   return (
@@ -116,195 +166,111 @@ function ApproveDialog({ rows, period, onClose, onSaved }) {
   );
 }
 
-const regName = (r) => `${r.boundary}, ${r.team}`;
-const regLink = (r, period) => `/supervisor/registers/${encodeURIComponent(r.id)}?period=${period.k}`;
-const smallOutline =
-  "inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-primary bg-white px-5 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-
-const KIND = {
-  missing: { Icon: Clock, cls: "bg-[#FFF4F4] text-[#B91900]" },
-  face: { Icon: ScanFace, cls: "bg-[#FFF8E5] text-[#7A4D00]" },
-  rule: { Icon: Hourglass, cls: "bg-[#FFF8E5] text-[#7A4D00]" },
-  place: { Icon: MapPin, cls: "bg-[#FFF8E5] text-[#7A4D00]" },
-  absent: { Icon: UserX, cls: "bg-chip text-heading" },
-};
-const TITLE = {
-  missing: (it) => `${regName(it.reg)} has not submitted today's attendance`,
-  face: (it) => `${it.worker.name}, ${DAYS[it.day - 1].date}: face check did not pass`,
-  rule: (it) => `${it.worker.name}, ${DAYS[it.day - 1].date}: shorter than a full day`,
-  place: (it) => `${it.worker.name}, ${DAYS[it.day - 1].date}: marked outside the area`,
-  absent: (it) => `${it.worker.name} is absent today`,
-};
-
-/** Panel with a header like View Register's: icon, heading, one line of description. */
-function Card({ id, icon: Icon, title, count, text, children, action }) {
+/** Part 1 · Review mid-period. */
+function Review({ all, onJudge, store }) {
+  const running = PERIODS.find((p) => p.state === "running");
+  const now = all.filter((x) => x.period.k === running.k);
+  const items = all.filter((x) => x.status.state !== "approved").flatMap((x) => x.issues);
+  const changes = now.reduce((n, x) => n + x.st.edits, 0);
   return (
-    <section aria-labelledby={id} className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 pb-5 pt-6">
-        <div className="min-w-0 flex-1">
-          <h2 id={id} className="flex items-center gap-2 text-xl font-bold leading-[1.14] text-heading">
-            {Icon && <Icon className="size-6 shrink-0 text-primary" aria-hidden="true" />}
-            {title} {count != null && <span className="text-base font-normal tabular-nums text-muted-foreground">({count})</span>}
-          </h2>
-          {text && <p className="mt-2 text-base leading-[1.37] text-muted-foreground">{text}</p>}
-        </div>
-        {action}
+    <div className="grid grid-cols-1 gap-5">
+      <p className="text-base leading-[1.37] text-muted-foreground">
+        Correct the register while the period is still open: who is on it, and the days the rule could not settle on its own. Every change needs a reason and goes to the Audit Log.
+      </p>
+      <div>
+        <StatStrip>
+          <Stat label="Days elapsed in the period" value={`${TODAY - running.days[0] + 1} of ${running.days.length}`} />
+          <Stat label="Registers" value={SUP_REGISTERS.length} />
+          <Stat label="Days outside the rule" value={items.length} tone={items.length ? "error" : undefined} />
+          <Stat label="Changes this period" value={changes} />
+        </StatStrip>
       </div>
-      {children}
-    </section>
-  );
-}
 
-/** Exceptions first: one row per thing, one clear action, gone once handled. */
-function Attention({ items, onCheck, onDone }) {
-  return (
-    <Card id="attention-h" icon={BellRing} title="Needs Your Attention" count={items.length} text={items.length ? "A register can be approved once nothing on it is left here." : null}>
-      {items.length === 0 ? (
-        <p className="flex items-center gap-2 px-6 py-6 text-base text-[#363636]">
-          <CircleCheck className="size-5 text-[#00703C]" aria-hidden="true" /> Nothing to check. Every day so far is marked and checked.
+      <section aria-labelledby="rule-h">
+        <h3 id="rule-h" className="text-lg font-bold leading-[1.14] text-heading">
+          Days Outside the Rule <span className="text-base font-normal text-muted-foreground">({items.length})</span>
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {DAY_RULE} Accept a day and it counts and reaches the bill; reject it and it does not. Either way the reason goes to the Audit Log.
         </p>
-      ) : (
-        PERIODS.filter((p) => items.some((it) => it.period.k === p.k)).map((p) => (
-          <div key={p.k}>
-            <h3 className="border-b border-border bg-[#FAFAFA] px-6 py-2.5 text-sm font-bold text-heading">
-              {p.label}, {p.from.slice(0, 6)} - {p.to.slice(0, 6)}
-              <span className="ml-2 font-normal text-muted-foreground">{p.state === "running" ? "Running. Fix these now." : "Closed. Check these to approve."}</span>
+        {items.length === 0 ? (
+          <p className="mt-3 rounded-md border border-border px-4 py-4 text-sm text-[#363636]">Every day so far meets the rule or has been judged.</p>
+        ) : (
+          <ul className="mt-3 overflow-hidden rounded-md border border-border">
+            {items.map((it) => (
+              <li key={it.id} className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-3 last:border-0">
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-bold leading-[1.37] text-foreground">
+                    {it.worker.name}, {DAYS[it.day - 1].date}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    <Link to={regLink(it.reg, it.period)} className="text-primary underline">
+                      {regName(it.reg)}
+                    </Link>{" "}
+                    · {it.period.label} · Present for {SESSIONS.filter((_, i) => it.sessions[i]).join(", ")} only
+                  </p>
+                </div>
+                <button type="button" onClick={() => onJudge(it)} className={outlineButton} aria-label={`Judge this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`}>
+                  Judge This Day
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="regs-h">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 id="regs-h" className="text-lg font-bold leading-[1.14] text-heading">
+              Registers in {running.label}
             </h3>
-            <ul>
-              {items
-                .filter((it) => it.period.k === p.k)
-                .map((it) => {
-                  const k = KIND[it.type];
-                  return (
-                    <li key={it.id} className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-4 last:border-0">
-                      <span className={`grid size-10 shrink-0 place-items-center rounded-full ${k.cls}`} aria-hidden="true">
-                        <k.Icon className="size-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-base font-bold leading-[1.37] text-foreground">{TITLE[it.type](it)}</p>
-                        <p className="text-sm leading-[1.37] text-muted-foreground">
-                          {it.type === "missing" ? (
-                            <>
-                              {it.reg.marker} marks this team · Check-in closes at {SESSION.closes}
-                              {it.reminded && " · Reminder sent"}
-                            </>
-                          ) : (
-                            <>
-                              <Link to={regLink(it.reg, it.period)} className="text-primary underline">
-                                {regName(it.reg)}
-                              </Link>{" "}
-                              · {it.what}
-                            </>
-                          )}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        {it.type === "missing" ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={it.reminded}
-                              onClick={() => {
-                                supervisorActions.remind(it.reg);
-                                onDone(`Reminder sent to ${it.reg.marker}.`);
-                              }}
-                              className={`${smallOutline} disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:hover:bg-white`}
-                            >
-                              {it.reminded ? "Reminder Sent" : `Remind ${it.reg.marker.split(" ")[0]}`}
-                            </button>
-                            <Link to={regLink(it.reg, it.period)} className={smallOutline}>
-                              Open Register
-                            </Link>
-                          </>
-                        ) : (
-                          <button type="button" onClick={() => onCheck(it)} className={smallOutline} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`}>
-                            Check This Day
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-            </ul>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {running.from} - {running.to}. Open a register to change a day or move, replace or de-enroll a worker.
+            </p>
           </div>
-        ))
-      )}
-    </Card>
-  );
-}
-
-/** Registers of a closed period with every day marked and nothing left to check. Approve them together. */
-function ReadyToApprove({ period, rows, waiting, onDone }) {
-  const [picked, setPicked] = useState(() => new Set(rows.map((x) => x.r.id)));
-  const [dialog, setDialog] = useState(false);
-  const chosen = rows.filter((x) => picked.has(x.r.id));
-  const all = rows.length > 0 && chosen.length === rows.length;
-  const toggle = (id) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  return (
-    <Card
-      id={`ready-h-${period.k}`}
-      icon={ClipboardCheck}
-      title={`Ready to Approve: ${period.label}`}
-      count={rows.length}
-      text={`${period.from} - ${period.to}. This period has closed. ${rows.length ? "Every day is marked and nothing is left to check." : ""}`}
-      action={
-        rows.length > 0 && (
-          <button type="button" disabled={!chosen.length} onClick={() => setDialog(true)} className={primaryButton}>
-            {chosen.length === 1 ? "Approve Register" : `Approve ${chosen.length || ""} Registers`.replace("  ", " ")}
+          <button
+            type="button"
+            className={outlineButton}
+            onClick={() => exportAttendance(store, SUP_REGISTERS, running, `Attendance_Export_Toro_${running.label.replace(" ", "")}.xlsx`)}
+          >
+            <Download className="size-5" aria-hidden="true" /> Attendance Export
           </button>
-        )
-      }
-    >
-      {rows.length === 0 ? (
-        <p className="px-6 py-6 text-base text-muted-foreground">
-          {waiting ? `${waiting} ${waiting === 1 ? "register has" : "registers have"} days to check above first.` : `Every register for ${period.label} is approved.`}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
+        </div>
+        <div className="mt-3 overflow-x-auto rounded-md border border-border">
           <table className="w-full min-w-[760px] border-collapse text-left">
-            <caption className="sr-only">Registers ready to approve for {period.label}</caption>
+            <caption className="sr-only">Registers in {running.label}</caption>
             <thead>
-              <tr className="border-y border-border bg-muted">
-                <th scope="col" className="w-12 px-4 py-3">
-                  <Tick checked={all} label="Select all registers ready to approve" onChange={() => setPicked(all ? new Set() : new Set(rows.map((x) => x.r.id)))} />
-                </th>
-                <th scope="col" className={th}>Team</th>
+              <tr className="border-b border-border bg-muted">
+                <th scope="col" className={th}>Register</th>
                 <th scope="col" className={th}>Marked by</th>
                 <th scope="col" className={`${th} text-right`}>Workers</th>
-                <th scope="col" className={`${th} text-right`}>Present days</th>
-                <th scope="col" className={`${th} text-right`}>Absent days</th>
-                <th scope="col" className={th}>Evidence</th>
+                <th scope="col" className={`${th} text-right`}>Days marked</th>
+                <th scope="col" className={th}>Outside the rule</th>
+                <th scope="col" className={`${th} text-right`}>Your changes</th>
                 <th scope="col" className={th}>
                   <span className="sr-only">Open</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ r, st, checked }) => (
+              {now.map(({ r, st, issues }) => (
                 <tr key={r.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3">
-                    <Tick checked={picked.has(r.id)} label={`Select ${regName(r)}`} onChange={() => toggle(r.id)} />
-                  </td>
                   <td className={td}>
-                    <span className="font-medium">{regName(r)}</span>
+                    <Link to={regLink(r, running)} className="font-medium text-primary underline">
+                      {regName(r)}
+                    </Link>
                     <span className="block text-xs text-muted-foreground">{r.id}</span>
                   </td>
                   <td className={td}>{r.marker}</td>
-                  <td className={`${td} text-right tabular-nums`}>{st.attendees}</td>
-                  <td className={`${td} text-right tabular-nums`}>{st.present}</td>
-                  <td className={`${td} text-right tabular-nums`}>{st.absent}</td>
-                  <td className={td}>
-                    <span className="rounded-xs bg-[#F1FFF8] px-2 py-0.5 text-xs font-semibold text-[#00703C]">{checked ? `${checked} checked` : "Clean"}</span>
-                    {st.edits > 0 && <span className="ml-1 rounded-xs bg-chip px-2 py-0.5 text-xs font-semibold text-heading">{st.edits} changed</span>}
+                  <td className={`${td} text-right tabular-nums`}>{st.workers}</td>
+                  <td className={`${td} text-right tabular-nums`}>
+                    {st.daysMarked} of {st.daysSoFar}
                   </td>
+                  <td className={td}>{issues.length ? chip(WARN, `${issues.length} to judge`) : chip(OK, "None")}</td>
+                  <td className={`${td} text-right tabular-nums`}>{st.edits}</td>
                   <td className={`${td} text-right`}>
-                    <Link to={regLink(r, period)} aria-label={`Open ${regName(r)}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                    <Link to={regLink(r, running)} aria-label={`Open ${regName(r)}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
                       Open <ChevronRight className="size-4" aria-hidden="true" />
                     </Link>
                   </td>
@@ -313,7 +279,203 @@ function ReadyToApprove({ period, rows, waiting, onDone }) {
             </tbody>
           </table>
         </div>
+      </section>
+    </div>
+  );
+}
+
+/** Part 2 · Approve: per LGA per period, select all, approve together, one download. */
+function Approve({ all, store, onDone }) {
+  const closed = PERIODS.find((p) => p.state === "closed");
+  const [pk, setPk] = useState(closed.k);
+  const [view, setView] = useState("pending");
+  const [picked, setPicked] = useState(() => new Set());
+  const [dialog, setDialog] = useState(false);
+  const period = PERIODS.find((p) => p.k === pk);
+  const rows = all.filter((x) => x.period.k === pk);
+  const running = period.state === "running";
+  const pending = rows.filter((x) => x.status.state !== "approved");
+  const approved = rows.filter((x) => x.status.state === "approved");
+  const shown = view === "pending" ? pending : approved;
+  const selectable = (x) => !running && x.status.state !== "approved" && x.st.ready;
+  const chosen = pending.filter((x) => picked.has(x.r.id) && selectable(x));
+  const sum = (list, k) => list.reduce((n, x) => n + x.st[k], 0);
+  const toggle = (id) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  return (
+    <div className="grid grid-cols-1 gap-5">
+      <p className="text-base leading-[1.37] text-muted-foreground">One approval and one download per LGA per period. Approval is what closes the period: after it, days and workers can no longer be changed.</p>
+      <div className="flex flex-wrap items-end gap-6">
+        <div>
+          <label htmlFor="ap-period" className="text-sm font-medium text-foreground">
+            Billing period
+          </label>
+          <select
+            id="ap-period"
+            value={pk}
+            onChange={(e) => {
+              setPk(Number(e.target.value));
+              setPicked(new Set());
+            }}
+            className="mt-1 block h-10 w-96 rounded-md border border-[#505A5F] bg-white px-3 text-sm"
+          >
+            {PERIODS.map((p) => (
+              <option key={p.k} value={p.k}>
+                {p.label}, {p.from} - {p.to} ({p.state === "running" ? "running" : "closed"})
+              </option>
+            ))}
+          </select>
+        </div>
+        <StatStrip>
+          <Stat label="Registers" value={rows.length} />
+          <Stat label="Attendees" value={sum(rows, "attendees")} />
+          <Stat label="Person days" value={sum(rows, "present")} />
+          <Stat label="At stake" value={money(sum(rows, "payable"))} />
+        </StatStrip>
+      </div>
+
+      {running && (
+        <Alert tone="info" title={`${period.label} Is Still Running`}>
+          A register cannot be approved mid-period: the days are not final and the bill would be wrong. Review and fix days now; approval opens when the period closes on {period.to}.
+        </Alert>
       )}
+
+      <div>
+        <div role="group" aria-label="Status" className="flex gap-2">
+          {[
+            ["pending", "Pending", pending.length],
+            ["approved", "Approved", approved.length],
+          ].map(([k, t, n]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={view === k}
+              onClick={() => setView(k)}
+              className={`rounded-md border px-4 py-2 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+                view === k ? "border-primary bg-[#FBEEE8] font-bold text-[#A84009]" : "border-border bg-white font-medium text-[#363636] hover:bg-muted"
+              }`}
+            >
+              {t} <span className="font-normal tabular-nums">({n})</span>
+            </button>
+          ))}
+        </div>
+
+        {view === "pending" && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-t-md border border-b-0 border-border bg-[#FAFAFA] px-4 py-3">
+            <span className="text-sm text-[#363636]" aria-live="polite">
+              {chosen.length
+                ? `${chosen.length} ${chosen.length === 1 ? "register" : "registers"} selected · ${sum(chosen, "present")} person days · ${money(sum(chosen, "payable"))}`
+                : running
+                  ? "Nothing can be approved until the period closes."
+                  : "Select registers to approve together."}
+            </span>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className={outlineButton} onClick={() => exportAttendance(store, rows.map((x) => x.r), period, `Toro_LGA_${period.label.replace(" ", "")}.xlsx`)}>
+                <Download className="size-5" aria-hidden="true" /> Download LGA Register
+              </button>
+              <button type="button" disabled={!chosen.length} onClick={() => setDialog(true)} className={primaryButton}>
+                {chosen.length === 1 ? "Approve Register" : "Approve Registers"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {shown.length === 0 ? (
+          <p className={`${view === "pending" ? "rounded-b-md" : "mt-3 rounded-md"} border border-border bg-white px-4 py-8 text-center text-sm text-muted-foreground`}>
+            {view === "pending" ? `Every register for ${period.label} has been approved.` : `Approve a register and it lands here, ready for the bill.`}
+          </p>
+        ) : (
+          <div className={`overflow-x-auto border border-border ${view === "pending" ? "rounded-b-md" : "mt-3 rounded-md"}`}>
+            <table className="w-full min-w-[980px] border-collapse text-left">
+              <caption className="sr-only">
+                {view === "pending" ? "Pending" : "Approved"} registers for {period.label}
+              </caption>
+              <thead>
+                <tr className="border-b border-border bg-muted">
+                  {view === "pending" && (
+                    <th scope="col" className="w-12 px-4 py-3">
+                      <Tick
+                        checked={pending.filter(selectable).length > 0 && pending.filter(selectable).every((x) => picked.has(x.r.id))}
+                        disabled={!pending.some(selectable)}
+                        label="Select all registers that can be approved"
+                        onChange={() => {
+                          const ok = pending.filter(selectable);
+                          setPicked(ok.every((x) => picked.has(x.r.id)) ? new Set() : new Set(ok.map((x) => x.r.id)));
+                        }}
+                      />
+                    </th>
+                  )}
+                  <th scope="col" className={th}>Register</th>
+                  <th scope="col" className={th}>Marked by</th>
+                  <th scope="col" className={`${th} text-right`}>Attendees</th>
+                  <th scope="col" className={`${th} text-right`}>Person days</th>
+                  <th scope="col" className={`${th} text-right`}>Value</th>
+                  <th scope="col" className={th}>Evidence</th>
+                  <th scope="col" className={th}>Status</th>
+                  <th scope="col" className={th}>
+                    <span className="sr-only">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((x) => {
+                  const { r, st, status, issues } = x;
+                  return (
+                    <tr key={r.id} className="border-b border-border last:border-0">
+                      {view === "pending" && (
+                        <td className="px-4 py-3">
+                          <Tick checked={picked.has(r.id) && selectable(x)} disabled={!selectable(x)} label={`Select ${regName(r)}`} onChange={() => toggle(r.id)} />
+                        </td>
+                      )}
+                      <td className={td}>
+                        <Link to={regLink(r, period)} className="font-medium text-primary underline">
+                          {regName(r)}
+                        </Link>
+                        <span className="block text-xs text-muted-foreground">{r.id}</span>
+                      </td>
+                      <td className={td}>{r.marker}</td>
+                      <td className={`${td} text-right tabular-nums`}>{st.attendees}</td>
+                      <td className={`${td} text-right tabular-nums`}>{st.present}</td>
+                      <td className={`${td} text-right tabular-nums`}>{money(st.payable)}</td>
+                      <td className={td}>
+                        {issues.length ? chip(WARN, `${issues.length} to judge`) : chip(OK, "Clean")}
+                        {st.edits > 0 && <span className="ml-1">{chip(INFO, `${st.edits} edited`)}</span>}
+                      </td>
+                      <td className={td}>
+                        {status.state === "approved" ? (
+                          <>
+                            {chip(OK, "Approved")}
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                              {status.by}, {new Date(status.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+                            </span>
+                          </>
+                        ) : running ? (
+                          chip(INFO, "Running")
+                        ) : (
+                          <>
+                            {chip(INFO, "Pending")}
+                            {issues.length > 0 && <span className="mt-0.5 block text-xs text-muted-foreground">Judge the days first</span>}
+                          </>
+                        )}
+                      </td>
+                      <td className={`${td} text-right`}>
+                        <Link to={regLink(r, period)} aria-label={`Open ${regName(r)}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                          Open <ChevronRight className="size-4" aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
       {dialog && (
         <ApproveDialog
           rows={chosen}
@@ -321,88 +483,34 @@ function ReadyToApprove({ period, rows, waiting, onDone }) {
           onClose={() => setDialog(false)}
           onSaved={(msg) => {
             setPicked(new Set());
+            setView("approved");
             onDone(msg);
           }}
         />
       )}
-    </Card>
-  );
-}
-
-/** The running period: every register can be opened and fixed, none can be approved until it closes. */
-function RunningPeriod({ period, rows }) {
-  return (
-    <Card id="running-h" icon={CalendarClock} title={`${period.label}: Still Running`} text={`${period.from} - ${period.to}. Fix days and workers now. Approval opens when the period closes on ${period.to}.`}>
-      <ul>
-        {rows.map(({ r, st, issues }) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-4 last:border-0">
-            <div className="min-w-0 flex-1">
-              <Link to={regLink(r, period)} className="text-base font-medium text-primary underline">
-                {regName(r)}
-              </Link>
-              <span className="mt-0.5 block text-sm text-muted-foreground">
-                {r.id} · {st.workers} workers · Marked by {r.marker} · {st.daysMarked} of {st.daysSoFar} days so far
-              </span>
-            </div>
-            {issues.length ? (
-              <span className="rounded-xs bg-[#FFF4F4] px-2 py-0.5 text-xs font-semibold text-[#B91900]">
-                {issues.length} {issues.length === 1 ? "thing" : "things"} to check
-              </span>
-            ) : (
-              <span className="rounded-xs bg-chip px-2 py-0.5 text-xs font-semibold text-heading">Nothing to check</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function Approved({ rows }) {
-  if (!rows.length) return null;
-  return (
-    <Card id="approved-h" icon={CircleCheck} title="Approved" count={rows.length}>
-      <ul>
-        {rows.map(({ r, period, status }) => (
-          <li key={`${r.id}|${period.k}`} className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-4 last:border-0">
-            <div className="min-w-0 flex-1">
-              <Link to={regLink(r, period)} className="text-base font-medium text-primary underline">
-                {regName(r)}
-              </Link>
-              <span className="mt-0.5 block text-sm text-muted-foreground">
-                {period.label} · Approved by {status.by} on {new Date(status.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-              </span>
-            </div>
-            <span className="rounded-xs bg-[#F1FFF8] px-2 py-0.5 text-xs font-semibold text-[#00703C]">Approved</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    </div>
   );
 }
 
 export default function SupervisorHome() {
   const store = useSupervisorStore();
+  const [params, setParams] = useSearchParams();
   const [toast, setToast] = useState("");
-  const [check, setCheck] = useState(null);
+  const [judge, setJudge] = useState(null);
   const closeToast = useCallback(() => setToast(""), []);
+  const tab = params.get("tab") === "approve" ? "approve" : "review";
   const all = PERIODS.flatMap((period) =>
     SUP_REGISTERS.map((r) => {
-      const issues = issuesOf(store, r, period);
-      const flagged = (store.checked ?? []).filter((k) => k.startsWith(`${r.id}|`) && period.days.includes(Number(k.split("|")[2]))).length;
-      return { r, period, st: registerStats(store, r, period), status: statusOf(store, r, period), issues, checked: flagged };
+      const judged = store.edits.filter((e) => e.register === r.id && e.from === "O" && period.days.includes(e.day)).length;
+      return { r, period, st: registerStats(store, r, period), status: statusOf(store, r, period), issues: issuesOf(store, r, period), judged };
     }),
   );
-  const open = all.filter((x) => x.status.state !== "approved");
-  const order = { missing: 0, face: 1, place: 2, rule: 3, absent: 4 };
-  const items = open.flatMap((x) => x.issues).sort((a, b) => a.period.k - b.period.k || order[a.type] - order[b.type]);
-  const closed = PERIODS.filter((p) => p.state === "closed");
-  const running = PERIODS.find((p) => p.state === "running");
-  const now = all.filter((x) => x.period.k === running.k);
-  const workers = now.reduce((n, x) => n + x.st.workers, 0);
-  const markedToday = now.reduce((n, x) => n + x.st.markedToday, 0);
-  const approved = all.filter((x) => x.status.state === "approved");
-
+  const toJudge = all.filter((x) => x.status.state !== "approved").reduce((n, x) => n + x.issues.length, 0);
+  const pendingClosed = all.filter((x) => x.period.state === "closed" && x.status.state !== "approved").length;
+  const tabs = [
+    { id: "review", label: `Review${toJudge ? ` (${toJudge})` : ""}` },
+    { id: "approve", label: `Approve${pendingClosed ? ` (${pendingClosed})` : ""}` },
+  ];
   return (
     <AppShell>
       <SupervisorLayout>
@@ -410,28 +518,16 @@ export default function SupervisorHome() {
         <div>
           <h1 className="font-condensed text-[40px] font-bold leading-[1.14] text-heading">My Work</h1>
           <p className="mt-2 text-base leading-[1.37] text-muted-foreground">
-          {SUPERVISOR.area} · Today is {DAYS[TODAY - 1].date} 2026, day {TODAY - running.days[0] + 1} of {running.label}
+            Every register in {SUPERVISOR.area} · Today is {DAYS[TODAY - 1].date} 2026
           </p>
         </div>
-        <div className="grid gap-4">
-          <div>
-            <StatStrip>
-              <Stat label="Registers" value={SUP_REGISTERS.length} />
-              <Stat label="Marked today" value={`${markedToday} of ${workers}`} tone={markedToday < workers ? "error" : undefined} />
-              <Stat label="To check" value={items.length} tone={items.length ? "error" : undefined} />
-              <Stat label="Approved" value={`${approved.length} of ${SUP_REGISTERS.length * closed.length}`} />
-            </StatStrip>
+        <section aria-label="My work" className="mt-2 min-w-0">
+          <FolderTabs tabs={tabs} active={tab} onChange={(t) => setParams(t === "approve" ? { tab: "approve" } : {})} idPrefix="work" />
+          <div id="work-panel" role="tabpanel" style={{ minWidth: 0 }} aria-labelledby={`work-tab-${tab}`} className="rounded-b-xl rounded-tr-xl border border-border bg-card px-6 py-6">
+            {tab === "review" ? <Review all={all} store={store} onJudge={setJudge} /> : <Approve all={all} store={store} onDone={setToast} />}
           </div>
-          <Attention items={items} onCheck={setCheck} onDone={setToast} />
-          {closed.map((p) => {
-            const rows = open.filter((x) => x.period.k === p.k && x.st.ready && x.issues.length === 0);
-            const waiting = open.filter((x) => x.period.k === p.k).length - rows.length;
-            return <ReadyToApprove key={`${p.k}-${rows.map((x) => x.r.id).join()}`} period={p} rows={rows} waiting={waiting} onDone={setToast} />;
-          })}
-          <RunningPeriod period={running} rows={now} />
-          <Approved rows={approved} />
-        </div>
-        {check && <CheckDayDialog item={check} onClose={() => setCheck(null)} onSaved={setToast} />}
+        </section>
+        {judge && <JudgeDialog item={judge} onClose={() => setJudge(null)} onSaved={setToast} />}
       </SupervisorLayout>
       <Toast text={toast} onClose={closeToast} />
     </AppShell>

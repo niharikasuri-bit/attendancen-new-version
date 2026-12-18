@@ -1,106 +1,111 @@
-// "Check This Day": one flagged day, what happened, and the supervisor keeps or changes the mark.
+// The evidence behind one day (as on the Configure to Paid entry popup), and the dialog
+// for judging a day that fell outside the rule (PRD: accept or reject, with a reason).
 import { useState } from "react";
 import { MapPin, ScanFace } from "lucide-react";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { DAYS, EDIT_REASONS, SUPERVISOR, evidenceOf, supervisorActions } from "@/lib/supervisor-data";
+import { DAYS, DAY_RULE, SUPERVISOR, THRESHOLD, evidenceOf, markLabel, money, supervisorActions } from "@/lib/supervisor-data";
 
-const label = (v) => (v === "P" ? "Present" : "Absent");
 const primaryButton =
   "inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const outlineButton =
   "inline-flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-/** What is behind one marked day, as on the original evidence popup: times, face check attempt by attempt, where it was marked. */
-export function Evidence({ reg, worker, day, value }) {
-  if (value !== "P")
-    return <div className="rounded-md border border-border bg-[#FAFAFA] px-3 py-2 text-sm text-[#363636]">Marked Absent by {reg.marker}. There is no check-in for this day.</div>;
-  const ev = evidenceOf(reg, worker, day);
-  const row = (k, v) => (
-    <div>
-      <dt className="text-xs text-muted-foreground">{k}</dt>
-      <dd className="text-sm font-medium text-foreground">{v}</dd>
-    </div>
-  );
+const chip = (ok, text) => (
+  <span className={`rounded-xs px-1.5 py-0.5 text-xs font-semibold ${ok ? "bg-[#F1FFF8] text-[#00703C]" : "bg-[#FFF4F4] text-[#B91900]"}`}>{text}</span>
+);
+
+export function Evidence({ reg, worker, day, value, edit }) {
+  const ev = evidenceOf(reg, worker, day, value);
   return (
-    <div className="grid gap-3 rounded-md border border-border bg-[#FAFAFA] px-3 py-3 text-sm text-[#363636]">
-      <dl className="grid grid-cols-3 gap-3">
-        {row("Check-in", ev.in)}
-        {row("Check-out", ev.out)}
-        {row("Worked", <span className={ev.fullDay ? "" : "text-[#B91900]"}>{ev.hours}</span>)}
+    <div className="grid gap-3 text-sm text-[#363636]">
+      <dl className="grid grid-cols-3 gap-3 rounded-md border border-border bg-[#FAFAFA] px-3 py-2.5">
+        <div>
+          <dt className="text-xs text-muted-foreground">Status</dt>
+          <dd className="font-medium">{markLabel(value)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Deliveries</dt>
+          <dd className="font-medium">{ev.deliveries || "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Day rate</dt>
+          <dd className="font-medium">{money(ev.rate)}</dd>
+        </div>
       </dl>
-      <div className="border-t border-border pt-2">
-        <p className="flex items-center gap-1.5 text-xs font-bold text-heading">
-          <ScanFace className="size-3.5" aria-hidden="true" /> Face check
-        </p>
-        {ev.face ? (
-          <p className="mt-1">
-            {ev.face.scores.map((sc, i) => (
-              <span key={i} className={`mr-2 inline-block rounded-xs px-1.5 py-0.5 text-xs font-semibold ${sc >= ev.threshold ? "bg-[#F1FFF8] text-[#00703C]" : "bg-[#FFF4F4] text-[#B91900]"}`}>
-                Attempt {i + 1}: {sc}%
-              </span>
-            ))}
-            <span className="mt-1 block">
-              {ev.face.pin ? `No attempt reached ${ev.threshold}%, so the worker used their PIN. This day has no face evidence.` : `Matched on attempt ${ev.face.scores.findIndex((x) => x >= ev.threshold) + 1} (needs ${ev.threshold}%).`}
-            </span>
+      {ev.sessions.map((se) => (
+        <div key={se.name} className="rounded-md border border-border px-3 py-2.5">
+          <p className="flex items-center justify-between text-sm font-bold text-heading">
+            {se.name} {chip(se.present, se.present ? "Present" : "Absent")}
           </p>
-        ) : (
-          <p className="mt-1 text-[#B91900]">No face check was taken for this day.</p>
-        )}
-      </div>
-      <div className="border-t border-border pt-2">
-        <p className="flex items-center gap-1.5 text-xs font-bold text-heading">
-          <MapPin className="size-3.5" aria-hidden="true" /> Where it was marked
-        </p>
-        <p className="mt-1">
-          {ev.loc.lat}, {ev.loc.lng} · ±{ev.loc.accuracy} m ·{" "}
-          {ev.loc.inside ? (
-            <span className="font-semibold text-[#00703C]">Inside {reg.boundary}</span>
-          ) : (
-            <span className="font-semibold text-[#B91900]">
-              {ev.loc.km} km outside {reg.boundary}
-            </span>
+          {se.present && (
+            <div className="mt-2 grid gap-2">
+              <p>
+                In {se.in} · Out {se.out} · {se.duration}
+                {se.late && <span className="ml-2">{chip(false, "Late check-in")}</span>}
+              </p>
+              <p className="flex flex-wrap items-center gap-1.5">
+                <ScanFace className="size-4 text-heading" aria-hidden="true" />
+                {se.face.scores.map((sc, i) => (
+                  <span key={i}>{chip(sc >= THRESHOLD, `Attempt ${i + 1}: ${sc}%`)}</span>
+                ))}
+                <span className="text-muted-foreground">
+                  {se.face.pin ? `None reached ${THRESHOLD}%, so the worker used a PIN. No face evidence.` : `Matched against ${THRESHOLD}%.`}
+                </span>
+              </p>
+              <p className="flex flex-wrap items-center gap-1.5">
+                <MapPin className="size-4 text-heading" aria-hidden="true" />
+                {se.loc.lat}, {se.loc.lng} · ±{se.loc.accuracy} m · {se.loc.inside ? chip(true, `Inside ${reg.boundary}`) : chip(false, `${se.loc.km} km outside ${reg.boundary}`)}
+              </p>
+            </div>
           )}
+        </div>
+      ))}
+      {edit && (
+        <p className="rounded-md border border-[#F3D9A4] bg-[#FFF9F0] px-3 py-2">
+          <b>Changed after marking.</b> {edit.by}: “{edit.reason}
+          {edit.note ? ` (${edit.note})` : ""}”
         </p>
-      </div>
+      )}
+      <p className="text-xs text-muted-foreground">Entry {ev.entry}. The same ID is on the attendance and evidence reports.</p>
     </div>
   );
 }
 
-export function CheckDayDialog({ item, onClose, onSaved }) {
-  const { reg, worker, day, what, mark } = item;
-  const [to, setTo] = useState(mark.value);
+/** A day outside the rule: accept it (it counts and reaches the bill) or reject it (it does not). A reason is required either way. */
+export function JudgeDialog({ item, onClose, onSaved }) {
+  const { reg, worker, day, mark } = item;
+  const [to, setTo] = useState("");
   const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const changing = to !== mark.value;
   const save = (e) => {
     e.preventDefault();
-    if (changing && !reason) return setError("Select a reason for this change.");
-    if (changing && reason === "Other" && !note.trim()) return setError("Describe the reason in the note.");
-    if (changing) supervisorActions.editMark({ reg, worker, day, from: mark.value, to, reason, note: note.trim() });
-    supervisorActions.checkDay({ reg, worker, day });
-    onSaved(changing ? `${worker.name}, ${DAYS[day - 1].date} changed to ${label(to)}.` : `${worker.name}, ${DAYS[day - 1].date} kept as ${label(to)}.`);
+    if (!to) return setError("Choose Accept or Reject.");
+    if (!reason.trim()) return setError("Enter a reason. It stays on the record.");
+    supervisorActions.editMark({ reg, worker, day, from: "O", to, reason: reason.trim(), note: "" });
+    onSaved(`${worker.name}, ${DAYS[day - 1].date} ${to === "P" ? "accepted" : "rejected"}.`);
     onClose();
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">Check This Day</DialogTitle>
-        <DialogDescription className="text-sm text-[#363636]">
-          {worker.name}, {worker.role} · {reg.boundary}, {reg.team} · {DAYS[day - 1].date} 2026
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">Judge This Day</DialogTitle>
+        <DialogDescription className="text-base text-[#363636]">
+          {worker.name}, {worker.role} · {reg.boundary}, {reg.team} · {DAYS[day - 1].date} 2026. Outside the rule: {DAY_RULE}
         </DialogDescription>
-        <p className="mt-1 rounded-md border border-[#F3D9A4] bg-[#FFF8E5] px-3 py-2 text-sm font-medium text-[#363636]">{what}</p>
-        {mark.value === "P" && <Evidence reg={reg} worker={worker} day={day} value={mark.value} />}
+        <Evidence reg={reg} worker={worker} day={day} value={mark.value} />
         <form onSubmit={save} className="mt-2 grid gap-4">
           <fieldset>
-            <legend className="text-sm font-medium text-foreground">This day is</legend>
-            <div className="mt-2 flex gap-3">
-              {["P", "A"].map((v) => (
-                <label key={v} className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 text-sm ${to === v ? "border-primary bg-[#FBEEE8]" : "border-border"}`}>
+            <legend className="text-sm font-medium text-foreground">Decision</legend>
+            <div className="mt-2 grid gap-2">
+              {[
+                ["P", "Accept", "The day counts and reaches the bill."],
+                ["A", "Reject", "The day does not reach the bill."],
+              ].map(([v, t, d]) => (
+                <label key={v} className={`flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2.5 text-sm ${to === v ? "border-primary bg-[#FBEEE8]" : "border-border"}`}>
                   <input
                     type="radio"
-                    name="check-to"
+                    name="judge"
                     value={v}
                     checked={to === v}
                     onChange={() => {
@@ -110,53 +115,32 @@ export function CheckDayDialog({ item, onClose, onSaved }) {
                     className="sr-only"
                   />
                   <RadioDot selected={to === v} />
-                  {label(v)}
-                  {v === mark.value && <span className="text-xs text-muted-foreground">(as marked)</span>}
+                  <span>
+                    <b>{t}</b>
+                    <span className="block text-muted-foreground">{d}</span>
+                  </span>
                 </label>
               ))}
             </div>
           </fieldset>
-          {changing && (
-            <>
-              <div>
-                <label htmlFor="check-reason" className="text-sm font-medium text-foreground">
-                  Reason <span className="text-[#B91900]">*</span>
-                </label>
-                <select
-                  id="check-reason"
-                  value={reason}
-                  onChange={(e) => {
-                    setReason(e.target.value);
-                    setError("");
-                  }}
-                  className="mt-1 h-10 w-full rounded-md border border-[#505A5F] bg-white px-3 text-sm"
-                >
-                  <option value="">Select a reason</option>
-                  {EDIT_REASONS.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="check-note" className="text-sm font-medium text-foreground">
-                  Note {reason === "Other" ? <span className="text-[#B91900]">*</span> : <span className="font-normal text-muted-foreground">(optional)</span>}
-                </label>
-                <textarea id="check-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full rounded-md border border-[#505A5F] px-3 py-2 text-sm" />
-              </div>
-              <p className="text-xs text-muted-foreground">The change is saved under your name, {SUPERVISOR.name}, with the reason, in the change log and the Audit Log.</p>
-            </>
-          )}
+          <div>
+            <label htmlFor="judge-reason" className="text-sm font-medium text-foreground">
+              Reason <span className="text-[#B91900]">*</span>
+            </label>
+            <textarea id="judge-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 w-full rounded-md border border-[#505A5F] px-3 py-2 text-sm" />
+          </div>
           {error && (
             <p role="alert" className="text-sm text-[#B91900]">
               {error}
             </p>
           )}
+          <p className="text-xs text-muted-foreground">Your decision is saved under your name, {SUPERVISOR.name}, with the reason, in the change log and the Audit Log.</p>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={onClose} className={outlineButton}>
               Cancel
             </button>
             <button type="submit" className={primaryButton}>
-              {changing ? "Save Change" : `Keep ${label(to)}`}
+              Save Decision
             </button>
           </div>
         </form>

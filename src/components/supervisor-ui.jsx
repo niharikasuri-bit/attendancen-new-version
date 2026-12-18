@@ -107,6 +107,8 @@ export const MarkChip = ({ value }) =>
     <span className="rounded-xs bg-[#F1FFF8] px-2 py-0.5 text-xs font-semibold text-[#00703C]">Present</span>
   ) : value === "A" ? (
     <span className="rounded-xs bg-[#FFF4F4] px-2 py-0.5 text-xs font-semibold text-[#B91900]">Absent</span>
+  ) : value === "O" ? (
+    <span className="rounded-xs bg-[#FFF9F0] px-2 py-0.5 text-xs font-semibold text-[#7A4D00]">Outside the rule</span>
   ) : (
     <span className="text-xs text-muted-foreground">Not marked</span>
   );
@@ -184,7 +186,7 @@ function SupervisorSideNav() {
           <ClipboardList className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">
             My Work
-            <span className="block text-xs font-normal text-muted-foreground">{open ? `${open} ${open === 1 ? "thing" : "things"} to check` : "Nothing to check"}</span>
+            <span className="block text-xs font-normal text-muted-foreground">{open ? `${open} ${open === 1 ? "day" : "days"} to judge` : "Nothing to judge"}</span>
           </span>
           {open > 0 && <span className="rounded-full bg-[#B91900] px-2 py-0.5 text-xs font-bold text-white">{open}</span>}
         </NavLink>
