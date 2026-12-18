@@ -417,6 +417,13 @@ function eventInstructions(events) {
   ].join("\n");
 }
 
+/** "LGA – Ward": the event's picked levels from the broadest down to `level`. */
+function levelPath(setup, level) {
+  const used = LEVEL_ORDER.filter((l) => (setup.areas?.[l] ?? []).length || (!setup.areas && setup.levels?.includes(l)));
+  const path = used.slice(0, used.indexOf(level) + 1);
+  return path.length ? path.join(" – ") : level;
+}
+
 function buildEventTemplate(events) {
   const areasByEvent = events.map((e) => eventAreas(e.setup));
   const total = areasByEvent.reduce((n, a) => n + a.length, 0);
@@ -442,15 +449,14 @@ function buildEventTemplate(events) {
           // Shown in the preview: the event's dates beside its tab, and whose attendance it takes above the table.
           tabNote: eventDates(e),
           caption: rolesLine(e.setup),
-          // The boundary levels this event uses, broadest first: "LGA – Ward".
-          levelsLine: LEVEL_ORDER.filter((l) => (e.setup.areas?.[l] ?? []).length || (!e.setup.areas && e.setup.levels?.includes(l))).join(" – "),
           columns,
           rows: areasByEvent[ei].map((a) => {
             const row = columns.map(() => null);
             const put = (code, v) => (row[columns.findIndex((c) => c.code === code)] = v);
             put(REGISTER_ID, ids[next++]);
             put(BOUNDARY_NAME, a.name);
-            put(BOUNDARY_LEVEL, a.level);
+            // The levels picked down to this register level, broadest first: "LGA – Ward".
+            put(BOUNDARY_LEVEL, levelPath(e.setup, a.level));
             put(BOUNDARY_CODE, a.code);
             put(REGISTER_SESSIONS, e.setup.sessions.length);
             return row;
@@ -507,7 +513,8 @@ async function parseRegisterTemplate(file) {
     // Older files have one column per level (Country → Village) instead of Boundary Level + Name.
     const filled = BOUNDARY_COLUMNS.filter((c) => row.get(c.code));
     const deepest = filled[filled.length - 1];
-    const level = row.get(BOUNDARY_LEVEL);
+    // "LGA – Ward" in the file: the register level is the last one.
+    const level = row.get(BOUNDARY_LEVEL).split(/\s*[–-]\s*/).pop();
     const areaName = row.get(BOUNDARY_NAME) || (deepest ? row.get(deepest.code) : "");
     const name = row.get(REGISTER_ID) || row.get(BOUNDARY_CODE) || areaName;
     if (!name) continue;
