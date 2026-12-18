@@ -37,7 +37,7 @@ export default function UploadMapping() {
   if (fromRegister && params.get("team") === "1") {
     return (
       <TemplateUploadPage
-        title="Upload Populated Team Code Template"
+        title="Upload Populated Template"
         previewTitle="Edit Team Code"
         previewNote={{
           title: "Info",
