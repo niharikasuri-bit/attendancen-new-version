@@ -251,11 +251,19 @@ export default function MapTemplate() {
   const useOne = !events.length;
   // Ticked: one row for all events, running from the first event's start to the last event's end.
   const sameDates = events.length > 1 && datesMode === "same";
-  const allEvents = events.length ? { name: "All events", from: events.map((e) => e.from).sort()[0], to: events.map((e) => e.to).sort().at(-1) } : null;
+  // The shared date must fall on a day when every selected event is running: from the latest start to the earliest end.
+  const allEvents = events.length ? { name: "All events", all: true, from: events.map((e) => e.from).sort().at(-1), to: events.map((e) => e.to).sort()[0] } : null;
+  const noCommonDay = !!allEvents && allEvents.from > allEvents.to;
   const dateRows = sameDates ? [allEvents] : events;
   const modeFor = (e) => (sameDates ? modeOf(allEvents) : modeOf(e));
   const dateFor = (e) => (sameDates ? dateOf(allEvents) : dateOf(e));
-  const eventError = (e) => (modeOf(e) === PER_USER ? "" : dateOf(e) < e.from || dateOf(e) > e.to ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.` : "");
+  const eventError = (e) => {
+    if (modeOf(e) === PER_USER) return "";
+    if (e.all && noCommonDay) return "These events never run on the same day. Untick the box to choose a date for each event.";
+    if (dateOf(e) >= e.from && dateOf(e) <= e.to) return "";
+    return e.all ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when every event is running.` : `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.`;
+  };
+  const errorId = (e) => `date-error-${e.name.replace(/\W+/g, "-")}`;
   const datesValid = useOne ? !!oneDate : dateRows.every((e) => !eventError(e));
   const canContinue = step === 0 ? selected.length > 0 : step === 1 ? datesValid : true;
 
@@ -356,7 +364,7 @@ export default function MapTemplate() {
                       <EventRow key={e.name} template={DATE_TABLE}>
                         <span className="self-center text-sm font-semibold text-foreground">
                           {e.name}
-                          <span className="mt-0.5 block text-xs font-normal text-[#505A5F]">Runs {range(e.from, e.to)}</span>
+                          <span className="mt-0.5 block text-xs font-normal text-[#505A5F]">{e.all ? (noCommonDay ? "No day when every event is running" : `All running ${range(e.from, e.to)}`) : `Runs ${range(e.from, e.to)}`}</span>
                         </span>
                         <DigitSelect
                           label={`Enrollment date for ${e.name}`}
@@ -372,11 +380,13 @@ export default function MapTemplate() {
                               value={dateOf(e)}
                               onChange={(ev) => setEventDates((d) => ({ ...d, [e.name]: ev.target.value }))}
                               aria-invalid={!!eventError(e) || undefined}
-                              aria-describedby={eventError(e) ? `date-error-${e.name}` : undefined}
+                              aria-describedby={eventError(e) ? errorId(e) : undefined}
+                              min={noCommonDay && e.all ? undefined : e.from}
+                              max={noCommonDay && e.all ? undefined : e.to}
                               className={`h-10 w-full rounded border bg-card px-3 text-sm text-foreground ${eventError(e) ? "border-[#B91900]" : "border-[#505A5F]"}`}
                             />
                             {eventError(e) && (
-                              <p id={`date-error-${e.name}`} className="mt-1 text-xs font-semibold text-[#B91900]">
+                              <p id={errorId(e)} className="mt-1 text-xs font-semibold text-[#B91900]">
                                 {eventError(e)}
                               </p>
                             )}
