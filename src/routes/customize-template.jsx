@@ -591,6 +591,8 @@ export default function CustomizeTemplate() {
   };
   // Columns: the shared levels, or every level at least one event uses.
   const whereColumns = sameWhere ? whereLevels : levelOrder([...new Set(picked.flatMap((e) => eventLevels(e)))]);
+  // Different per event: no lines between the level columns (only after Boundary Level).
+  const levelLine = (i) => (sameWhere || i === 0 ? "border-l border-[#D6D5D4]" : "");
   const whereCols = `200px ${sameWhere ? "" : "260px "}repeat(${whereColumns.length}, minmax(0, 1fr))`;
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
@@ -764,8 +766,8 @@ export default function CustomizeTemplate() {
                             Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
                           </span>
                         )}
-                        {whereColumns.map((l) => (
-                          <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
+                        {whereColumns.map((l, i) => (
+                          <span key={l} className={`${levelLine(i)} px-4 py-2.5`}>
                             {l} <span className="text-[#B91900]">*</span>
                           </span>
                         ))}
@@ -786,9 +788,9 @@ export default function CustomizeTemplate() {
                                 <MultiSelect label={`Boundary levels for ${e.name}`} placeholder="Select boundary levels" options={levelChoices} selected={levels} onChange={(list) => chooseEventLevels(e.name, list)} />
                               </div>
                             )}
-                            {whereColumns.map((l) =>
+                            {whereColumns.map((l, i) =>
                               levels.includes(l) ? (
-                                <div key={l} className="border-l border-[#D6D5D4] px-3 py-2">
+                                <div key={l} className={`${levelLine(i)} px-3 py-2`}>
                                   <ChipMultiSelect
                                     id={`where-${l}-${e.name.replace(/\W+/g, "-")}`}
                                     label={`${l} for ${who}`}
@@ -799,7 +801,7 @@ export default function CustomizeTemplate() {
                                   />
                                 </div>
                               ) : (
-                                <span key={l} className="border-l border-[#D6D5D4] bg-[#FAFAFA] px-4 py-4 text-sm text-[#505A5F]" aria-label={`${l} not used for ${e.name}`}>
+                                <span key={l} className={`${levelLine(i)} px-4 py-4 text-sm text-[#505A5F]`} aria-label={`${l} not used for ${e.name}`}>
                                   —
                                 </span>
                               ),
