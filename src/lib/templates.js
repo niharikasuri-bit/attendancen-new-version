@@ -1,5 +1,5 @@
 // Excel template generation, parsing and downloads for the attendance flow.
-import { attendanceActions, getRegisters, getState } from "./attendance-store";
+import { attendanceActions, getRegisters, getState, mappedUsers } from "./attendance-store";
 
 const BOUNDARY_COLUMNS = [
   { code: "NIGERIA_COUNTRY", label: "Country", width: 50 },
@@ -939,28 +939,36 @@ export function downloadFile(file) {
 export function buildTeamCodeTemplate(registerId) {
   const s = getState();
   const reg = getRegisters(s).find((r) => r.id === registerId);
-  const users = s.users.filter((u) => u.registerId === registerId);
-  const columns = userColumns(true).map((c) => (c.code === USER.teamCode ? { ...c, tone: "auto", help: "Change the team code. Users with the same code are in the same team." } : c.hidden ? c : { ...c, tone: "fixed", help: "Can't be changed here." }));
+  const users = reg ? mappedUsers(reg, s.users) : [];
   const grey = (value) => ({ value: value ?? "", backgroundColor: "#EEEEEE" });
   const greyDate = (iso) => (iso ? { ...dateCell(iso), backgroundColor: "#EEEEEE" } : grey(""));
   const roles = (u) => [0, 1, 2, 3, 4].map((i) => grey((u.role ?? "").split(", ")[i] ?? ""));
-  const rows = users.map((u) => [
-    grey(reg?.name),
-    grey(reg?.event ? (reg.eventFrom && reg.eventTo ? `${reg.event} (${fmtDay(reg.eventFrom)} to ${fmtDay(reg.eventTo)})` : reg.event) : ""),
-    grey(u.boundary || reg?.boundaryName),
-    reg?.boundaryCode ?? null,
-    grey(u.workerId),
-    grey(u.name),
-    grey(u.username || u.workerId),
-    ...roles(u),
-    greyDate(u.enrollmentDate),
-    greyDate(u.deenrollmentDate),
-    u.teamCode || null,
-    crypto.randomUUID(),
-  ]);
+  // The same tabs as the user mapping template; Team Code is only on Frontline Workers.
+  const sheets = USER_SHEETS.map((sheet) => {
+    const columns = userColumns(sheet.teamCode).map((c) =>
+      c.code === USER.teamCode ? { ...c, tone: "editable", help: "Change the team code. Users with the same code are in the same team." } : c.hidden ? c : { ...c, tone: "fixed", help: "Can't be changed here." },
+    );
+    const rows = users
+      .filter((u) => `${u.type}s` === sheet.name)
+      .map((u) => [
+        grey(reg?.name),
+        grey(reg?.event ? (reg.eventFrom && reg.eventTo ? `${reg.event} (${fmtDay(reg.eventFrom)} to ${fmtDay(reg.eventTo)})` : reg.event) : ""),
+        grey(u.boundary || reg?.boundaryName),
+        reg?.boundaryCode ?? null,
+        grey(u.workerId),
+        grey(u.name),
+        grey(u.username || u.workerId),
+        ...roles(u),
+        greyDate(u.enrollmentDate),
+        greyDate(u.deenrollmentDate),
+        ...(sheet.teamCode ? [u.teamCode || null] : []),
+        crypto.randomUUID(),
+      ]);
+    return { name: sheet.name, columns, rows };
+  });
   return {
     fileName: `${safeFileName(reg?.name ?? "Register")}_Team_Codes.xlsx`,
-    sheets: [{ name: "Users", columns, rows }],
+    sheets,
     audit: { action: "Template Downloaded", register: reg?.name ?? "", details: "Team code template downloaded" },
   };
 }
