@@ -160,13 +160,11 @@ export default function ViewRegister() {
               <dd className="order-1 text-2xl font-bold leading-[1.14] tabular-nums text-heading">{mapped.filter((u) => u.status === "Active").length}</dd>
               <dt className="order-2 mt-1 text-sm text-foreground">Active Users</dt>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-5 py-3">
-              <div className="flex flex-col">
-                <dd className="order-1 text-2xl font-bold leading-[1.14] tabular-nums text-heading">{waiting.length}</dd>
-                <dt className="order-2 mt-1 text-sm text-foreground">Not Mapped Yet</dt>
-              </div>
+            <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 rounded-lg border border-border bg-card px-5 py-3">
+              <dd className="order-1 col-start-1 row-start-1 text-2xl font-bold leading-[1.14] tabular-nums text-heading">{waiting.length}</dd>
+              <dt className="order-2 col-start-1 row-start-2 mt-1 text-sm text-foreground">Not Mapped Yet</dt>
               {waiting.length > 0 && (
-                <dd className="flex flex-wrap gap-2">
+                <dd className="order-3 col-start-2 row-span-2 row-start-1 flex flex-wrap justify-end gap-2">
                   {[
                     { label: "Newly Added", value: newCount },
                     { label: "Added Earlier", value: waiting.length - newCount },
@@ -201,10 +199,30 @@ export default function ViewRegister() {
                   const Icon = pending ? UserPlus : UserCheck;
                   return (
                     <div className="border-b border-[#d6d5d4] px-6 pb-5 pt-6">
-                      <h2 className="flex items-center gap-2 text-xl font-bold leading-[1.14] text-heading">
-                        <Icon className="size-6 shrink-0 text-primary" aria-hidden="true" />
-                        {pending ? "Not Mapped Yet" : "Mapped to This Register"}
-                      </h2>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="flex items-center gap-2 text-xl font-bold leading-[1.14] text-heading">
+                          <Icon className="size-6 shrink-0 text-primary" aria-hidden="true" />
+                          {pending ? "Not Mapped Yet" : "Mapped to This Register"}
+                        </h2>
+                        <div className="flex flex-wrap gap-3">
+                          {!pending && mapped.length > 0 && (
+                            <button onClick={() => navigate(`/attendance/upload-mapping?view=1&team=1&register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary transition-colors hover:bg-primary/5">
+                              Edit Team Code
+                            </button>
+                          )}
+                          {pending ? (
+                            <button disabled={!chosen.length} onClick={mapPicked} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
+                              {chosen.length === 1 ? "Map User" : "Map Users"}
+                            </button>
+                          ) : (
+                            waiting.length === 0 && (
+                              <button onClick={() => navigate(`/attendance/map-template?register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95">
+                                Map Users
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
                       <p className="mt-2 text-base leading-[1.37] text-muted-foreground">
                         {pending
                           ? `Users added to ${register.boundaryName || "this register's boundary"} who are not on this register yet. Select users and map them so their attendance can be marked.`
@@ -220,36 +238,12 @@ export default function ViewRegister() {
                     list={waiting}
                     picked={picked}
                     setPicked={setPicked}
-                    actions={
-                      <div className="flex flex-wrap gap-3">
-                        
-                        <button disabled={!chosen.length} onClick={mapPicked} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
-                          {chosen.length === 1 ? "Map User" : "Map Users"}
-                        </button>
-                      </div>
-                    }
                   />
                 ) : (
                   <RegisterUsers
                     filters={filters}
                     filterBar={<Filters idPrefix="users" {...userFilters} />}
                     list={mapped}
-                    actions={
-                      (mapped.length > 0 || waiting.length === 0) && (
-                        <div className="flex flex-wrap gap-3">
-                          {mapped.length > 0 && (
-                            <button onClick={() => navigate(`/attendance/upload-mapping?view=1&team=1&register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary transition-colors hover:bg-primary/5">
-                              Edit Team Code
-                            </button>
-                          )}
-                          {waiting.length === 0 && (
-                            <button onClick={() => navigate(`/attendance/map-template?register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
-                              Map Users
-                            </button>
-                          )}
-                        </div>
-                      )
-                    }
                   />
                 )}
               </div>
