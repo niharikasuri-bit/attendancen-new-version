@@ -753,7 +753,7 @@ export default function CustomizeTemplate() {
                   {sameWhere && (
                     <Field label="Boundary Level" required tip={BoundaryTip}>
                       <div className="w-[360px] max-w-full">
-                        <MultiSelect label="Boundary levels" placeholder="Select boundary levels" options={levelChoices} selected={whereLevels} onChange={chooseLevels} />
+                        <ChipMultiSelect id="where-levels" label="Boundary levels" placeholder="Select boundary levels" options={levelChoices} selected={whereLevels} onChange={chooseLevels} />
                       </div>
                     </Field>
                   )}
@@ -784,8 +784,8 @@ export default function CustomizeTemplate() {
                           <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
                             <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
                             {!sameWhere && (
-                              <div className="flex border-l border-[#D6D5D4] px-3 py-2">
-                                <MultiSelect label={`Boundary levels for ${e.name}`} placeholder="Select boundary levels" options={levelChoices} selected={levels} onChange={(list) => chooseEventLevels(e.name, list)} />
+                              <div className="border-l border-[#D6D5D4] px-3 py-2">
+                                <ChipMultiSelect id={`where-levels-${e.name.replace(/\W+/g, "-")}`} label={`Boundary levels for ${e.name}`} placeholder="Select boundary levels" options={levelChoices} selected={levels} onChange={(list) => chooseEventLevels(e.name, list)} />
                               </div>
                             )}
                             {whereColumns.map((l, i) =>
