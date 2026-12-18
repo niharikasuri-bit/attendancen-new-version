@@ -755,8 +755,8 @@ export default function CustomizeTemplate() {
 
               {step === "where" && (
                 <>
-                  <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
+                  <h2 className="text-2xl font-bold text-heading">Select where attendance will be taken</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Select the boundary levels, then the boundaries. One register is created for each boundary you select.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
                   {/* Same for all events: the levels first, then one row. Different: each event picks its own levels in the table. */}
                   {sameWhere && (
@@ -791,7 +791,11 @@ export default function CustomizeTemplate() {
                         const who = e.shared && !single ? "all events" : e.name;
                         return (
                           <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
-                            <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
+                            <span className="px-4 py-4 text-sm font-semibold text-[#363636]">
+                              {e.name}
+                              {/* The levels this row covers, broadest first: "LGA – Ward". */}
+                              {levels.length > 0 && <span className="mt-1 block text-xs font-normal text-[#505A5F]">{levelOrder(levels).join(" – ")}</span>}
+                            </span>
                             {!sameWhere && (
                               <div className="border-l border-[#D6D5D4] px-3 py-2">
                                 <ChipMultiSelect id={`where-levels-${e.name.replace(/\W+/g, "-")}`} label={`Boundary levels for ${e.name}`} placeholder="Select boundary levels" options={levelChoices} selected={levels} onChange={(list) => chooseEventLevels(e.name, list)} />
