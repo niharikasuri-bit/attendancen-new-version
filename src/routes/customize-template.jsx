@@ -2,11 +2,12 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
-import { AREA_LEVELS, areaOpen, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
+import { emptyAreas, levelsOf } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getRegisters, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
+import { BoundaryPicker } from "@/components/boundary-picker";
 import { hasGeneratedRegisters } from "./attendance-home";
 import { AlertCard, Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
 
@@ -480,7 +481,6 @@ const BoundaryTip = (
   </InfoTooltip>
 );
 
-const WHERE_COLS = "200px repeat(4, minmax(0, 1fr))";
 const dateClass = "w-full rounded-md border border-[#505A5F] bg-card px-2.5 py-1.5 text-sm text-[#505A5F] focus:border-primary focus:outline-none";
 
 export default function CustomizeTemplate() {
@@ -528,6 +528,7 @@ export default function CustomizeTemplate() {
   const [sharedTimes, setSharedTimes] = useState(() => ({ windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows() }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
+  const [pickerVersion, setPickerVersion] = useState(() => (params.get("bv") === "a" ? "a" : "b"));
 
   const step = STEPS[stepIndex].id;
   const picked = events.filter((e) => e.picked);
@@ -561,7 +562,6 @@ export default function CustomizeTemplate() {
     return picks.length > 0 && picks.every((p) => have.has(`${p.level}|${p.name}`));
   };
   const whereRows = sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
-  const selectedCount = (areas) => AREA_LEVELS.reduce((n, l) => n + (areas?.[l]?.length ?? 0), 0);
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -717,61 +717,24 @@ export default function CustomizeTemplate() {
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
-                  {/* One column per boundary level, divided by lines; each a dropdown of the boundaries at that level. */}
-                  <div className="mt-5 rounded-md border border-border">
-                    <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: WHERE_COLS }}>
-                      <span className="px-4 py-2.5">Event</span>
-                      {AREA_LEVELS.map((l) => (
-                        <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
-                          {l} ({levelTotal(l)})
-                        </span>
-                      ))}
-                    </div>
-                    {whereRows.map((e) => {
-                      const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
-                      const pick = (level, list) => {
-                        const next = setArea(areas, level, list);
-                        return e.shared ? setSharedAreas(next) : update(e.name, { areas: next, levels: levelsOf(next) });
-                      };
-                      return (
-                        <div key={e.name} className="grid border-t border-border" style={{ gridTemplateColumns: WHERE_COLS }}>
-                          <span className="self-center px-4 py-2 text-sm font-semibold text-foreground">
-                            {e.name}
-                            {whereRows.length > 1 && <span className="block text-xs font-normal text-[#505A5F]">{selectedCount(areas)} selected</span>}
-                          </span>
-                          {AREA_LEVELS.map((l, i) => {
-                            const open = areaOpen(l, areas);
-                            const options = open ? areaOptions(l, areas) : [];
-                            const above = AREA_LEVELS[i - 1];
-                            return (
-                              <div key={l} className="flex border-l border-[#D6D5D4] px-3 py-2">
-                                <MultiSelect
-                                  label={`${l} for ${e.shared && !single ? "all events" : e.name}`}
-                                  placeholder={open ? `Select from ${countOf(options.length, l)}` : `Select ${above === "LGA" ? "an LGA" : `a ${above?.toLowerCase()}`} first`}
-                                  options={options}
-                                  selected={areas[l] ?? []}
-                                  onChange={(list) => pick(l, list)}
-                                  disabled={!open}
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                    {/* Total picked, broken down by level. */}
-                    <div className="grid rounded-b-md border-t border-border bg-muted text-sm" style={{ gridTemplateColumns: WHERE_COLS }} aria-live="polite">
-                      <span className="px-4 py-2.5 font-bold text-heading">Total selected: {whereRows.reduce((n, e) => n + selectedCount(e.shared ? sharedAreas : setupOf(e.name).areas), 0)}</span>
-                      {AREA_LEVELS.map((l) => {
-                        const n = whereRows.reduce((sum, e) => sum + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0);
-                        return (
-                          <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5 text-foreground">
-                            {n ? countOf(n, l) : "None"}
-                          </span>
-                        );
-                      })}
-                    </div>
+                  {/* Two versions to compare: one searchable list, or a list grouped from the state down. */}
+                  <div role="tablist" aria-label="Version" className="mt-5 inline-flex rounded-md border border-[#D6D5D4] bg-[#F3F3F3] p-1">
+                    {[["a", "Version A: One List"], ["b", "Version B: Grouped List"]].map(([v, t]) => (
+                      <button key={v} type="button" role="tab" aria-selected={pickerVersion === v} onClick={() => setPickerVersion(v)} className={`rounded px-3 py-1.5 text-sm font-semibold ${pickerVersion === v ? "bg-white text-[#C84C0E] shadow-sm" : "text-[#505A5F]"}`}>
+                        {t}
+                      </button>
+                    ))}
                   </div>
+                  {whereRows.map((e) => {
+                    const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
+                    const pick = (next) => (e.shared ? setSharedAreas(next) : update(e.name, { areas: next, levels: levelsOf(next) }));
+                    return (
+                      <section key={`${pickerVersion}-${e.name}`} className="mt-5 rounded-md border border-[#D6D5D4] p-4">
+                        {whereRows.length > 1 && <h3 className="mb-3 text-lg font-bold text-[#0B4B66]">{e.name}</h3>}
+                        <BoundaryPicker id={`bp-${e.name.replace(/\W+/g, "-")}`} version={pickerVersion} areas={areas} onChange={pick} />
+                      </section>
+                    );
+                  })}
                 </>
               )}
 
