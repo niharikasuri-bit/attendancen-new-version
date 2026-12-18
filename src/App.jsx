@@ -13,6 +13,7 @@ import SupervisorMe from "./routes/supervisor-me";
 import SupervisorRegisters from "./routes/supervisor-registers";
 import SupervisorLog from "./routes/supervisor-log";
 import SupervisorApprove from "./routes/supervisor-approve";
+import SupervisorWaiting from "./routes/supervisor-waiting";
 import { AddUser, BulkUploadUsers, UserManagement } from "./routes/user-management";
 import MapSummary from "./routes/map-summary";
 import UploadMapping from "./routes/upload-mapping";
@@ -28,6 +29,7 @@ const TITLES = {
   "/supervisor/registers": "Registers",
   "/supervisor/change-log": "Change Log",
   "/supervisor/approve": "Approve Registers",
+  "/supervisor/waiting": "Days Waiting",
   "/supervisor/me": "My Attendance",
   "/users": "User Management",
   "/users/new": "Add User",
@@ -91,6 +93,7 @@ export default function App() {
       <Route path="/supervisor/registers" element={<SupervisorRegisters />} />
       <Route path="/supervisor/change-log" element={<SupervisorLog />} />
       <Route path="/supervisor/approve" element={<SupervisorApprove />} />
+      <Route path="/supervisor/waiting" element={<SupervisorWaiting />} />
       <Route path="/users" element={<UserManagement />} />
       <Route path="/users/new" element={<AddUser />} />
       <Route path="/users/upload" element={<BulkUploadUsers />} />

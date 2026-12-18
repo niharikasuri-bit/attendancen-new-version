@@ -351,3 +351,16 @@ export function ownDays(s, period = PERIOD) {
     return { ...d, rec, future: d.n > TODAY };
   });
 }
+
+/** Every day waiting for a decision, in every period not yet approved. */
+export const waitingAll = (s) => PERIODS.flatMap((p) => SUP_REGISTERS.flatMap((r) => waitingOf(s, r, p)));
+/** Registers ready to approve, in every period that has ended. */
+export const readyAll = (s) => PERIODS.filter((p) => p.state === "closed").reduce((n, p) => n + SUP_REGISTERS.filter((r) => registerStats(s, r, p).ready).length, 0);
+/** Amount earned up to a day in a period, across every register. */
+export function amountUpTo(s, period, lastDay) {
+  let n = 0;
+  for (const reg of SUP_REGISTERS) for (const w of workersOf(s, reg)) for (const d of period.days) if (d <= lastDay && markOf(s, reg, w, d).value === "P") n += rateOf(w.role);
+  return n;
+}
+/** Absences today on one register. */
+export const absentToday = (s, reg) => workersOf(s, reg).filter((w) => markOf(s, reg, w, TODAY).value === "A").length;

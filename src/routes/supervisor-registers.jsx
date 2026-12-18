@@ -1,10 +1,10 @@
 // Every register in the supervisor's area for the selected period, with filters.
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { PageHead, SupervisorLayout } from "@/components/supervisor-ui";
 import { EmptyState, PeriodSelect, StatusChip, field, td, th } from "@/components/supervisor-kit";
-import { BOUNDARIES, EVENTS, SUPERVISOR, SUP_REGISTERS, regName, registerStats, selectedPeriod, statusLabel, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
+import { BOUNDARIES, EVENTS, SUPERVISOR, SUP_REGISTERS, absentToday, money, regName, registerStats, selectedPeriod, statusLabel, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
 
 const STATUSES = ["Has days waiting", "Ready", "In progress", "Locked"];
 
@@ -31,6 +31,11 @@ export default function SupervisorRegisters() {
   const event = params.get("event") ?? "";
   const boundary = params.get("boundary") ?? "";
   const status = params.get("status") ?? "";
+  const absent = params.get("absent") === "today";
+  // Opened from a metric on the home page: show the period that metric counts.
+  useEffect(() => {
+    if (params.get("period")) supervisorActions.setPeriod(params.get("period"));
+  }, [params]);
   const set = (k, v) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
@@ -41,11 +46,11 @@ export default function SupervisorRegisters() {
     () =>
       SUP_REGISTERS.map((r) => {
         const st = registerStats(store, r, period);
-        return { r, st, status: statusLabel(st, period) };
-      }).filter((x) => (!event || x.r.event === event) && (!boundary || x.r.boundary === boundary) && (!status || x.status === status)),
-    [store, period, event, boundary, status],
+        return { r, st, status: statusLabel(st, period), absent: absentToday(store, r) };
+      }).filter((x) => (!event || x.r.event === event) && (!boundary || x.r.boundary === boundary) && (!status || x.status === status) && (!absent || x.absent > 0)),
+    [store, period, event, boundary, status, absent],
   );
-  const filtered = event || boundary || status;
+  const filtered = event || boundary || status || absent;
 
   return (
     <AppShell>
@@ -65,22 +70,22 @@ export default function SupervisorRegisters() {
             )}
           </div>
           <p className="mt-5 text-sm text-[#505A5F]" role="status">
-            {rows.length} of {SUP_REGISTERS.length} registers
+            {rows.length} of {SUP_REGISTERS.length} registers{absent ? ", only those with workers absent today" : ""}
           </p>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[900px] border-collapse text-left">
               <caption className="sr-only">Registers for {period.label}</caption>
               <thead>
                 <tr className="border-y border-border bg-muted">
-                  {["Register ID", "Register", "Event", "Marked by", "Workers", "Days waiting", "Status"].map((h) => (
-                    <th key={h} scope="col" className={`${th} ${h === "Workers" || h === "Days waiting" ? "text-right" : ""}`}>
+                  {["Register ID", "Register", "Event", "Marked by", "Workers", ...(absent ? ["Absent today"] : []), "Days waiting", "Amount", "Status"].map((h) => (
+                    <th key={h} scope="col" className={`${th} ${["Workers", "Absent today", "Days waiting", "Amount"].includes(h) ? "text-right" : ""}`}>
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ r, st, status: s }) => (
+                {rows.map(({ r, st, status: s, absent: off }) => (
                   <tr key={r.id} className="border-b border-border last:border-0">
                     <td className={td}>
                       <Link to={`/supervisor/registers/${encodeURIComponent(r.id)}`} className="font-medium text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
@@ -91,7 +96,9 @@ export default function SupervisorRegisters() {
                     <td className={td}>{r.event}</td>
                     <td className={td}>{r.marker}</td>
                     <td className={`${td} text-right tabular-nums`}>{st.workers}</td>
+                    {absent && <td className={`${td} text-right font-bold tabular-nums text-[#B91900]`}>{off}</td>}
                     <td className={`${td} text-right tabular-nums ${st.waiting ? "font-bold text-[#7A4D00]" : ""}`}>{st.waiting}</td>
+                    <td className={`${td} text-right tabular-nums`}>{money(st.payable)}</td>
                     <td className={td}>
                       <StatusChip status={s} />
                     </td>

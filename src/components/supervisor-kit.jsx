@@ -2,7 +2,7 @@
 // Popups are white, short, and keep the detail behind "Show details".
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, CircleCheck, Clock, Lock, Minus, ScanFace } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleCheck, Clock, Layers, Lock, ScanFace, TrendingDown, TrendingUp } from "lucide-react";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DAYS, EDIT_REASONS, PERIODS, SESSION, SESSIONS, SUPERVISOR, THRESHOLD, TODAY, TODAY_LABEL, evidenceOf, markLabel, money, ownDays, periodName, regName, supervisorActions } from "@/lib/supervisor-data";
@@ -22,7 +22,7 @@ export function Popup({ title, description, children, onClose, size = "max-w-lg"
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className={`max-h-[90vh] ${size} gap-0 overflow-y-auto border-border bg-white p-6`}>
-        <DialogTitle className="pr-8 font-condensed text-2xl font-bold leading-[1.14] text-heading">{title}</DialogTitle>
+        <DialogTitle className="pr-8 text-2xl font-bold leading-[1.14] text-heading">{title}</DialogTitle>
         <DialogDescription className="mt-1.5 text-base leading-[1.37] text-[#505A5F]">{description}</DialogDescription>
         <div className="mt-5 grid gap-5">{children}</div>
       </DialogContent>
@@ -48,70 +48,76 @@ export function PeriodSelect({ value, onChange, id = "period" }) {
   );
 }
 
-/**
- * Metric with a trend line, after the DIGIT metric card. The colour follows whether the change is
- * good or bad, not whether the number went up or down.
- */
-export function MetricCard({ label, value, delta, good, compare, to }) {
-  const tone = delta === 0 || delta == null ? "text-[#505A5F]" : good === "up" ? (delta > 0 ? "text-[#00703C]" : "text-[#B91900]") : good === "down" ? (delta < 0 ? "text-[#00703C]" : "text-[#B91900]") : "text-[#0057BD]";
-  const Icon = !delta ? Minus : delta > 0 ? ArrowUp : ArrowDown;
-  const body = (
-    <>
-      <span className="font-condensed text-[32px] font-bold leading-[1.14] text-heading">{value}</span>
-      <span className="text-base text-[#363636]">{label}</span>
-      {compare && (
-        <span className={`flex items-center gap-1 text-sm ${tone}`}>
-          <Icon className="size-4" aria-hidden="true" />
-          {delta ? `${delta > 0 ? "Up" : "Down"} ${compare}` : "Same as last period"}
-        </span>
-      )}
-    </>
-  );
-  const cls = "flex flex-col gap-1 rounded-md bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.16)]";
-  return to ? (
-    <Link to={to} className={`${cls} hover:shadow-[0_1px_4px_4px_rgba(0,0,0,0.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
+/** White section with an orange icon and a heading, as Overview and Quick Actions on the module landing page. */
+export function LandingSection({ icon: Icon, title, id, children }) {
+  return (
+    <section aria-labelledby={id} className="rounded-md bg-white px-6 py-5 shadow-[0_1px_2px_rgba(0,0,0,0.16)]">
+      <h2 id={id} className="flex items-center gap-2 text-2xl font-bold leading-[1.14] text-heading">
+        <Icon className="size-6 text-primary" aria-hidden="true" />
+        {title}
+      </h2>
+      <div className="mt-4">{children}</div>
+    </section>
   );
 }
 
-/** Orange link with a small count badge after it, like "View Boundaries 7". Never disabled. */
+/**
+ * Metric card: label, number, and a trend line coloured by whether the change is good or bad
+ * (not by up or down). The whole card opens the list behind the number.
+ */
+export function MetricCard({ label, value, delta, good, trend, to }) {
+  const better = good === "up" ? delta > 0 : good === "down" ? delta < 0 : null;
+  const tone = !delta ? "text-[#505A5F]" : better === null ? "text-[#0057BD]" : better ? "text-[#00703C]" : "text-[#B91900]";
+  const Icon = delta < 0 ? TrendingDown : TrendingUp;
+  return (
+    <Link
+      to={to}
+      className="group flex flex-col gap-1 rounded-md border border-[#D6D5D4] bg-gradient-to-br from-white to-[#F4F8FB] px-4 py-3 hover:border-primary hover:shadow-[0_1px_4px_rgba(0,0,0,0.16)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <span className="flex items-center justify-between gap-2 text-sm text-[#505A5F]">
+        {label}
+        <ArrowRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      </span>
+      <span className="text-2xl font-bold leading-[1.14] text-heading">{value}</span>
+      {trend && (
+        <span className={`flex items-center gap-1 text-xs font-medium ${tone}`}>
+          {delta ? <Icon className="size-3.5" aria-hidden="true" /> : null}
+          {trend}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** Orange link with a small icon in front and a count badge after it. Never disabled. */
 export function ActionLink({ to, label, count }) {
   return (
     <Link
       to={to}
-      className="group flex items-center gap-2 py-1 text-base font-medium text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="group flex items-center gap-2 py-1.5 text-base font-medium text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       aria-label={count == null ? label : `${label}, ${count}`}
     >
+      <Layers className="size-4" aria-hidden="true" />
       <span className="group-hover:underline">{label}</span>
       {count != null && (
         <span className={`min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-bold ${count ? "bg-primary text-white" : "bg-[#EEEEEE] text-[#505A5F]"}`} aria-hidden="true">
           {count}
         </span>
       )}
-      <ArrowRight className="size-4" aria-hidden="true" />
     </Link>
   );
 }
 
-/** DIGIT menu card: illustration, title, one line, then the action links. */
-export function QuickActionCard({ art, title, description, children }) {
+/** DIGIT menu card: title, one line, then the action links. */
+export function QuickActionCard({ title, description, children }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3 rounded-md border border-transparent bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.16)]">
-      <div className="flex items-center gap-4">
-        <span className="grid size-16 shrink-0 place-items-center rounded-md bg-[#FBEEE8]" aria-hidden="true">
-          {art}
-        </span>
-        <div>
-          <h3 className="text-xl font-bold leading-[1.14] text-heading">{title}</h3>
-          <p className="mt-1 text-base leading-[1.37] text-[#363636]">{description}</p>
-        </div>
+    <div className="flex flex-col rounded-md border border-[#D6D5D4] bg-white">
+      <div className="p-5">
+        <h3 className="text-xl font-bold leading-[1.14] text-heading">{title}</h3>
+        <p className="mt-2 text-base leading-[1.37] text-[#505A5F]">{description}</p>
       </div>
-      <hr className="border-[#D6D5D4]" />
-      <div className="grid gap-1">{children}</div>
-    </section>
+      <div className="grid gap-1 border-t border-[#D6D5D4] px-5 py-3">{children}</div>
+    </div>
   );
 }
 

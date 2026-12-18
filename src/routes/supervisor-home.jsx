@@ -1,38 +1,25 @@
-// Proximity supervisor home: greeting, today's check-in, an overview for one billing period, and quick actions.
+// Proximity supervisor home: greeting, today's check-in, an overview where every number opens its list, and quick actions.
 import { useCallback, useState } from "react";
+import { ClipboardList, Zap } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { PageHead, SupervisorLayout, Toast } from "@/components/supervisor-ui";
-import { ActionLink, CheckInCard, MetricCard, PeriodSelect, QuickActionCard } from "@/components/supervisor-kit";
-import illustration from "@/assets/attendance-illustration.png";
-import { DAYS, PERIODS, PREVIOUS, SUPERVISOR, SUP_REGISTERS, TODAY, absentOn, money, registerStats, selectedPeriod, supervisorActions, useSupervisorStore } from "@/lib/supervisor-data";
+import { ActionLink, CheckInCard, LandingSection, MetricCard, QuickActionCard } from "@/components/supervisor-kit";
+import { PERIOD, SUPERVISOR, SUP_REGISTERS, TODAY, absentOn, amountUpTo, money, readyAll, useSupervisorStore, waitingAll, waitingOf } from "@/lib/supervisor-data";
 
-function ApproveArt() {
-  return (
-    <svg viewBox="0 0 48 48" className="size-10" aria-hidden="true">
-      <rect x="9" y="7" width="30" height="36" rx="3" fill="#fff" stroke="#C84C0E" strokeWidth="2" />
-      <rect x="17" y="4" width="14" height="7" rx="2" fill="#C84C0E" />
-      <path d="M15 20h18M15 26h12" stroke="#0B4B66" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="33" cy="34" r="8" fill="#00703C" />
-      <path d="m29.5 34 2.5 2.5 4.5-5" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+const sinceYesterday = (d, fmt = (n) => n) => (d ? `${d > 0 ? "+" : "-"}${fmt(Math.abs(d))} since yesterday` : "No change since yesterday");
 
 export default function SupervisorHome() {
   const store = useSupervisorStore();
   const [toast, setToast] = useState("");
   const closeToast = useCallback(() => setToast(""), []);
-  const period = selectedPeriod(store);
-  const stats = SUP_REGISTERS.map((r) => registerStats(store, r, period));
-  const waiting = stats.reduce((n, s) => n + s.waiting, 0);
-  const withWaiting = stats.filter((s) => s.waiting).length;
-  const ready = stats.filter((s) => s.ready).length;
-  const amount = stats.reduce((n, s) => n + s.payable, 0);
-  const lastDay = period.state === "running" ? TODAY : period.days[period.days.length - 1];
-  const absent = absentOn(store, lastDay);
-  const prev = PREVIOUS[period.k];
-  const prevName = PERIODS[period.k - 2]?.label;
-  const trend = (now, before, fmt = (n) => n) => (prev ? { delta: now - before, compare: `${fmt(Math.abs(now - before))} from ${prevName}` } : {});
+  const waiting = waitingAll(store);
+  const newToday = waiting.filter((w) => w.day === TODAY).length;
+  const ready = readyAll(store);
+  const absent = absentOn(store, TODAY);
+  const absentDelta = absent - absentOn(store, TODAY - 1);
+  const amount = amountUpTo(store, PERIOD, TODAY);
+  const amountDelta = amount - amountUpTo(store, PERIOD, TODAY - 1);
+  const registersWaiting = SUP_REGISTERS.filter((r) => waiting.some((w) => w.reg.id === r.id)).length;
 
   return (
     <AppShell>
@@ -42,44 +29,26 @@ export default function SupervisorHome() {
 
         <CheckInCard store={store} onDone={setToast} />
 
-        <section aria-labelledby="overview-h" className="grid gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="overview-h" className="text-2xl font-bold leading-[1.14] text-heading">
-              Overview
-            </h2>
-            <PeriodSelect value={period.k} onChange={supervisorActions.setPeriod} />
-          </div>
+        <LandingSection icon={ClipboardList} title="Overview" id="overview-h">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard label="Days waiting for a decision" value={waiting} good="down" to="/supervisor/registers?status=Has days waiting" {...trend(waiting, prev?.waiting)} />
-            <MetricCard label="Registers ready to approve" value={ready} good="up" to="/supervisor/approve" {...trend(ready, prev?.ready)} />
-            <MetricCard
-              label={period.state === "running" ? "Workers absent today" : `Workers absent on ${DAYS[lastDay - 1].date}`}
-              value={absent}
-              good="down"
-              {...trend(absent, prev?.absent)}
-            />
-            <MetricCard label="Amount to be paid this period" value={money(amount)} {...trend(amount, prev?.amount, money)} />
+            <MetricCard label="Days waiting for a decision" value={waiting.length} delta={newToday} good="down" trend={sinceYesterday(newToday)} to="/supervisor/waiting" />
+            <MetricCard label="Registers ready to approve" value={ready} delta={0} good="up" trend={sinceYesterday(0)} to="/supervisor/approve" />
+            <MetricCard label="Workers absent today" value={absent} delta={absentDelta} good="down" trend={sinceYesterday(absentDelta)} to={`/supervisor/registers?period=${PERIOD.k}&absent=today`} />
+            <MetricCard label="Amount to be paid this period" value={money(amount)} delta={amountDelta} trend={sinceYesterday(amountDelta, money)} to={`/supervisor/registers?period=${PERIOD.k}`} />
           </div>
-        </section>
+        </LandingSection>
 
-        <section aria-labelledby="actions-h" className="grid gap-4">
-          <h2 id="actions-h" className="text-2xl font-bold leading-[1.14] text-heading">
-            Quick Actions
-          </h2>
+        <LandingSection icon={Zap} title="Quick Actions" id="actions-h">
           <div className="grid gap-4 md:grid-cols-2">
-            <QuickActionCard
-              art={<img src={illustration} alt="" className="size-12 object-contain" width={1024} height={1024} />}
-              title="View Registers"
-              description="Every register in your area, with each worker's days."
-            >
-              <ActionLink to="/supervisor/registers" label="View all registers" count={withWaiting} />
+            <QuickActionCard title="View Registers" description="Every register in your area, with each worker's days.">
+              <ActionLink to="/supervisor/registers" label="View all registers" count={registersWaiting} />
               <ActionLink to="/supervisor/change-log" label="View change log" />
             </QuickActionCard>
-            <QuickActionCard art={<ApproveArt />} title="Approval" description="Approve registers once the billing period has ended.">
+            <QuickActionCard title="Approval" description="Approve registers once the billing period has ended.">
               <ActionLink to="/supervisor/approve" label="Approve registers" count={ready} />
             </QuickActionCard>
           </div>
-        </section>
+        </LandingSection>
       </SupervisorLayout>
       <Toast text={toast} onClose={closeToast} />
     </AppShell>
