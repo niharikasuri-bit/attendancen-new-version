@@ -1,20 +1,20 @@
 import { useCallback, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { CircleAlert, CircleCheck, Download, Pencil, UserCog } from "lucide-react";
+import { Download, Pencil, UserCog } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { RadioDot } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FolderTabs, MarkChip, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
+import { Alert, FolderTabs, MarkChip, Stat, StatStrip, SupervisorLayout, Toast } from "@/components/supervisor-ui";
 import { CheckDayDialog, Evidence } from "@/components/check-day-dialog";
 import { DAYS, EDIT_REASONS, PERIOD, PERIODS, SUP_REGISTERS, SUPERVISOR, TODAY, WORKER_REASONS, daysOf, issuesOf, markOf, periodOf, registerStats, statusOf, supervisorActions, useSupervisorStore, workersOf } from "@/lib/supervisor-data";
 import { downloadSimpleSheet } from "@/lib/templates";
 
-const th = "px-3 py-3 text-xs font-bold text-heading";
+const th = "px-3 py-3 text-sm font-bold text-heading";
 const td = "px-3 py-2.5 text-sm text-foreground";
 const primaryButton =
-  "inline-flex h-10 items-center justify-center rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const outlineButton =
-  "inline-flex h-10 items-center justify-center rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const label = (v) => (v === "P" ? "Present" : "Absent");
 const stamp = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -37,7 +37,7 @@ function EditDialog({ cell, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">{cell.readOnly ? "Day Details" : "Change Attendance"}</DialogTitle>
+        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">{cell.readOnly ? "Day Details" : "Change Attendance"}</DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
           {cell.worker.name}, {DAYS[cell.day - 1].date} 2026. Marked {label(cell.value)}
           {cell.edited ? " after an earlier change" : ` by ${cell.reg.marker}`}.
@@ -149,7 +149,7 @@ function WorkerDialog({ reg, worker, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">Change Worker</DialogTitle>
+        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">Change Worker</DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
           {worker.name}, {worker.role}. On this register from {DAYS[firstDay - 1].date}.
         </DialogDescription>
@@ -280,7 +280,7 @@ function Grid({ reg, store, period, onEdit, onWorker, locked }) {
         <table className="w-full min-w-[800px] border-collapse text-left">
           <caption className="sr-only">Attendance by worker and day. Select a marked day to change it.</caption>
           <thead>
-            <tr className="bg-muted">
+            <tr className="border-y border-border bg-muted">
               <th scope="col" className={th}>Worker</th>
               {days.map((d) => (
                 <th key={d.n} scope="col" className={`${th} text-center ${d.n === TODAY ? "bg-[#FBEEE8]" : ""}`}>
@@ -385,7 +385,7 @@ function ChangeLog({ reg, store }) {
       <table className="w-full min-w-[860px] border-collapse text-left">
         <caption className="sr-only">Change log for this register</caption>
         <thead>
-          <tr className="bg-muted">
+          <tr className="border-y border-border bg-muted">
             {["Date & Time", "Worker", "Day", "Change", "Reason", "Changed by"].map((h) => (
               <th key={h} scope="col" className={th}>
                 {h}
@@ -474,25 +474,25 @@ export default function SupervisorRegister() {
     <AppShell>
       <SupervisorLayout>
         <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "My Work", to: "/supervisor" }, { label: "View Register" }]} />
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-          <h1 className="font-condensed text-3xl font-bold text-heading">
-            {reg.boundary}, {reg.team}
-          </h1>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={download} className={`${outlineButton} gap-2`}>
-              <Download className="size-4" aria-hidden="true" /> Download Register
-            </button>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="font-condensed text-[40px] font-bold leading-[1.14] text-heading">
+              {reg.boundary}, {reg.team}
+            </h1>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[reg.id, reg.event, `Marked by ${reg.marker}`].map((t) => (
+                <span key={t} className="rounded-md border border-border bg-[#FAFAFA] px-2.5 py-1 text-sm font-medium text-heading">
+                  {t}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {[reg.id, reg.event, `Marked by ${reg.marker}`].map((t) => (
-            <span key={t} className="rounded-xs bg-chip px-2 py-1 text-xs font-semibold text-heading">
-              {t}
-            </span>
-          ))}
+          <button type="button" onClick={download} className={`${outlineButton} gap-2`}>
+            <Download className="size-5" aria-hidden="true" /> Download Register
+          </button>
         </div>
 
-        <nav aria-label="Billing period" className="mt-4 inline-flex rounded-md border border-border bg-card p-1">
+        <nav aria-label="Billing period" className="flex flex-wrap gap-2">
           {PERIODS.map((p) => {
             const on = p.k === period.k;
             const ap = statusOf(store, reg, p).state === "approved";
@@ -501,55 +501,53 @@ export default function SupervisorRegister() {
                 key={p.k}
                 to={`?period=${p.k}`}
                 aria-current={on ? "page" : undefined}
-                className={`rounded-sm px-4 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? "bg-[#FBEEE8] font-bold text-[#A84009]" : "font-medium text-[#363636] hover:bg-muted"}`}
+                className={`flex flex-col rounded-lg border px-5 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  on ? "border-primary bg-white shadow-[inset_0_-3px_0_#C84C0E]" : "border-border bg-[#F7F7F7] hover:bg-white"
+                }`}
               >
-                {p.label}, {p.from.slice(0, 6)} - {p.to.slice(0, 6)}
-                <span className="ml-2 text-xs font-normal text-muted-foreground">{ap ? "Approved" : p.state === "running" ? "Running" : "Closed"}</span>
+                <span className={`text-base leading-[1.14] ${on ? "font-bold text-primary" : "font-medium text-[#363636]"}`}>
+                  {p.label}, {p.from.slice(0, 6)} - {p.to.slice(0, 6)}
+                </span>
+                <span className="mt-1 text-sm text-muted-foreground">{ap ? "Approved" : p.state === "running" ? "Running, can be fixed" : "Closed, ready to approve"}</span>
               </Link>
             );
           })}
         </nav>
 
         {status.state === "approved" && (
-          <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#A8D5BC] bg-[#F1FFF8] px-5 py-3 text-sm text-[#363636]">
-            <CircleCheck className="size-5 shrink-0 text-[#00703C]" aria-hidden="true" />
-            <span>
-              Approved by {status.by} on {stamp(status.at)} for {period.label}. Attendance and workers for this period can no longer be changed.
-              {status.comment && <span className="block text-muted-foreground">Comment: {status.comment}</span>}
-            </span>
-          </div>
+          <Alert tone="success" title={`Approved for ${period.label}`}>
+            Approved by {status.by} on {stamp(status.at)}. Attendance and workers for this period can no longer be changed.
+            {status.comment && <span className="block">Comment: {status.comment}</span>}
+          </Alert>
         )}
         {running && !st.markedToday && (
-          <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#F3C1BB] bg-[#FFF4F4] px-5 py-3 text-sm text-[#363636]">
-            <CircleAlert className="size-5 shrink-0 text-[#B91900]" aria-hidden="true" />
+          <Alert tone="error" title="Today Not Submitted">
             {reg.marker} has not submitted today's attendance ({DAYS[TODAY - 1].date}) for this team yet.
-          </div>
+          </Alert>
         )}
 
         {toCheck.length > 0 && (
-          <section aria-labelledby="tocheck-h" className="mt-4 rounded-lg border border-[#F3D9A4] bg-[#FFF8E5] px-5 py-3">
-            <h2 id="tocheck-h" className="text-sm font-bold text-[#363636]">
-              {toCheck.length} {toCheck.length === 1 ? "day" : "days"} to check before you can approve this register
-            </h2>
-            <ul className="mt-2 grid gap-2">
+          <Alert tone="warning" title={`${toCheck.length} ${toCheck.length === 1 ? "Day" : "Days"} to Check`}>
+            <span>Check {toCheck.length === 1 ? "this day" : "these days"} before you approve this register.</span>
+            <ul className="mt-3 grid gap-2">
               {toCheck.map((it) => (
-                <li key={it.id} className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#363636]">
+                <li key={it.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-white px-4 py-2.5">
                   <span>
                     <b>
                       {it.worker.name}, {DAYS[it.day - 1].date}
                     </b>{" "}
                     · {it.what}
                   </span>
-                  <button type="button" onClick={() => setCheck(it)} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`} className={`${outlineButton} h-9`}>
+                  <button type="button" onClick={() => setCheck(it)} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`} className={outlineButton}>
                     Check This Day
                   </button>
                 </li>
               ))}
             </ul>
-          </section>
+          </Alert>
         )}
 
-        <div className="mt-4">
+        <div>
           <StatStrip>
             <Stat label="Workers" value={st.workers} />
             <Stat label="Days marked" value={`${st.daysMarked} of ${days.length}`} />
@@ -560,9 +558,9 @@ export default function SupervisorRegister() {
           </StatStrip>
         </div>
 
-        <section className="mt-4 rounded-lg border border-border bg-card p-4">
+        <section aria-label="Register" className="mt-2">
           <FolderTabs tabs={tabs} active={tab} onChange={setTab} idPrefix="reg" />
-          <div id="reg-panel" role="tabpanel" aria-labelledby={`reg-tab-${tab}`} className="rounded-b-lg rounded-tr-lg border border-border p-4">
+          <div id="reg-panel" role="tabpanel" aria-labelledby={`reg-tab-${tab}`} className="rounded-b-xl rounded-tr-xl border border-border bg-card px-6 py-5">
             {tab === "grid" ? <Grid reg={reg} store={store} period={period} onEdit={setCell} onWorker={setWorker} locked={locked} /> : <ChangeLog reg={reg} store={store} />}
           </div>
         </section>

@@ -8,10 +8,10 @@ import { DAYS, OWN_APPROVAL, PERIOD, PERIODS, SESSION, SUPERVISOR, TODAY, ownDay
 // The proximity supervisor's own attendance. Kept apart from the registers they look after:
 // they check in like everyone else, and their days are approved one level up, never by themselves.
 const primaryButton =
-  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 const outlineButton =
-  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-const th = "px-4 py-3 text-xs font-bold text-heading";
+  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const th = "px-4 py-3 text-sm font-bold text-heading";
 const td = "px-4 py-3 text-sm text-foreground";
 const approver = SUPERVISOR.reportsTo.split(",")[0];
 
@@ -40,7 +40,7 @@ function CheckInDialog({ open, onClose, onDone }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-md">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">Check In</DialogTitle>
+        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">Check In</DialogTitle>
         <DialogDescription className="text-sm text-muted-foreground">
           {step === "pin" ? "Enter your 4-digit PIN to check in." : "Look at the camera. Your face is checked against your photo."}
         </DialogDescription>
@@ -184,7 +184,7 @@ function MyAttendance({ store }) {
         <table className="w-full min-w-[680px] border-collapse text-left">
           <caption className="sr-only">My days in this period so far</caption>
           <thead>
-            <tr className="bg-muted">
+            <tr className="border-y border-border bg-muted">
               {["Date", "Check-in", "Check-out", "Confirmed by", "Status"].map((h) => (
                 <th key={h} scope="col" className={th}>
                   {h}
@@ -256,11 +256,13 @@ export default function SupervisorMe() {
     <AppShell>
       <SupervisorLayout>
         <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "My Attendance" }]} />
-        <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">My Attendance</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <div>
+          <h1 className="font-condensed text-[40px] font-bold leading-[1.14] text-heading">My Attendance</h1>
+          <p className="mt-2 text-base leading-[1.37] text-muted-foreground">
           {SUPERVISOR.name}, {SUPERVISOR.role} · {PERIOD.label}, {PERIOD.from} - {PERIOD.to}
-        </p>
-        <div className="mt-4 grid gap-4">
+          </p>
+        </div>
+        <div className="grid gap-4">
           <TodayBar store={store} onDone={setToast} />
           <div>
             <StatStrip>

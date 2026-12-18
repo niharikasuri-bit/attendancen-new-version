@@ -2,7 +2,7 @@
 // folder tabs and the grey "about" box (as on the Bill page), and the persona card.
 import { useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { CalendarCheck, CircleCheck, ClipboardList, UserRound, X } from "lucide-react";
+import { CalendarCheck, CircleAlert, CircleCheck, ClipboardList, Info, TriangleAlert, UserRound, X } from "lucide-react";
 import { SUPERVISOR, PERIOD, PERIODS, SUP_REGISTERS, TODAY, issuesOf, ownDays, statusOf, useSupervisorStore } from "@/lib/supervisor-data";
 
 export function Stat({ label, value, tone }) {
@@ -31,7 +31,7 @@ export function FolderTabs({ tabs, active, onChange, idPrefix }) {
     refs.current[next.id]?.focus();
   };
   return (
-    <div role="tablist" onKeyDown={onKeyDown} className="flex gap-1">
+    <div role="tablist" onKeyDown={onKeyDown} className="relative z-10 flex items-end [&>*+*]:-ml-px">
       {tabs.map((t) => {
         const on = t.id === active;
         return (
@@ -45,8 +45,10 @@ export function FolderTabs({ tabs, active, onChange, idPrefix }) {
             aria-controls={`${idPrefix}-panel`}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(t.id)}
-            className={`relative -mb-px min-w-[200px] rounded-t-lg border px-6 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary ${
-              on ? "z-10 border-primary border-b-card bg-card font-medium text-primary" : "border-border bg-muted text-muted-foreground hover:text-foreground"
+            className={`relative -mb-px flex items-center justify-center gap-2 rounded-t-lg border px-6 text-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary ${
+              on
+                ? "z-10 h-[52px] border-primary border-b-white bg-white font-bold text-primary after:absolute after:-inset-x-px after:bottom-0 after:h-[3px] after:bg-primary"
+                : "h-12 border-border bg-[#F7F7F7] font-medium text-muted-foreground hover:text-foreground"
             }`}
           >
             {t.label}
@@ -108,6 +110,28 @@ export const MarkChip = ({ value }) =>
   ) : (
     <span className="text-xs text-muted-foreground">Not marked</span>
   );
+
+const TONES = {
+  info: { bar: "border-[#0057BD]", bg: "bg-[#DEEFFF]", text: "text-[#0057BD]", Icon: Info },
+  success: { bar: "border-[#00703C]", bg: "bg-[#F1FFF8]", text: "text-[#00703C]", Icon: CircleCheck },
+  warning: { bar: "border-[#9E5F00]", bg: "bg-[#FFF9F0]", text: "text-[#7A4D00]", Icon: TriangleAlert },
+  error: { bar: "border-[#B91900]", bg: "bg-[#FFF4F4]", text: "text-[#B91900]", Icon: CircleAlert },
+};
+
+/** Banner in the style of View Register's info box: thick left bar, bold title, one line of body text. */
+export function Alert({ tone = "info", title, children, action }) {
+  const t = TONES[tone];
+  return (
+    <div role={tone === "error" ? "alert" : "status"} className={`flex flex-col items-start gap-2 border border-l-[6px] ${t.bar} ${t.bg} py-4 pl-6 pr-6`}>
+      <p className={`flex items-center gap-2 text-base font-bold leading-[1.14] ${t.text}`}>
+        <t.Icon className="size-5 shrink-0" aria-hidden="true" />
+        {title}
+      </p>
+      <div className="w-full text-base leading-[1.37] text-foreground">{children}</div>
+      {action}
+    </div>
+  );
+}
 
 /** Green toast at the bottom of the page, as after mapping users. Closes itself after 4 seconds. */
 export function Toast({ text, onClose }) {
@@ -183,7 +207,9 @@ export function SupervisorLayout({ children }) {
   return (
     <div className="flex min-w-0 flex-1">
       <SupervisorSideNav />
-      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-4">{children}</main>
+      <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-12 pt-6">
+        <div className="flex w-full flex-col gap-4">{children}</div>
+      </main>
     </div>
   );
 }

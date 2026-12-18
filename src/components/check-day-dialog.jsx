@@ -7,9 +7,9 @@ import { DAYS, EDIT_REASONS, SUPERVISOR, evidenceOf, supervisorActions } from "@
 
 const label = (v) => (v === "P" ? "Present" : "Absent");
 const primaryButton =
-  "inline-flex h-10 items-center justify-center rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const outlineButton =
-  "inline-flex h-10 items-center justify-center rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 /** What is behind one marked day, as on the original evidence popup: times, face check attempt by attempt, where it was marked. */
 export function Evidence({ reg, worker, day, value }) {
@@ -86,7 +86,7 @@ export function CheckDayDialog({ item, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">Check This Day</DialogTitle>
+        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">Check This Day</DialogTitle>
         <DialogDescription className="text-sm text-[#363636]">
           {worker.name}, {worker.role} · {reg.boundary}, {reg.team} · {DAYS[day - 1].date} 2026
         </DialogDescription>

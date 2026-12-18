@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronRight, CircleCheck, Clock, Hourglass, MapPin, ScanFace, UserX } from "lucide-react";
+import { BellRing, CalendarClock, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, Hourglass, MapPin, ScanFace, UserX } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { CheckDayDialog } from "@/components/check-day-dialog";
@@ -12,10 +12,10 @@ import { DAYS, PERIODS, SESSION, TODAY, SUP_REGISTERS, SUPERVISOR, issuesOf, reg
 // then the running period, which can be fixed but not approved until it closes.
 // Their own attendance is a separate place in the side menu (/supervisor/me).
 const primaryButton =
-  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-md bg-primary px-6 text-base font-medium text-primary-foreground hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 const outlineButton =
-  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-sm border border-primary bg-white px-4 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-const th = "px-4 py-3 text-xs font-bold text-heading";
+  "inline-flex h-10 min-w-[160px] items-center justify-center gap-2 rounded-md border border-primary bg-white px-6 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const th = "px-4 py-3 text-sm font-bold text-heading";
 const td = "px-4 py-3 text-sm text-foreground";
 
 /** Checkbox drawn like the ones on View Register: orange tick on white. */
@@ -74,7 +74,7 @@ function ApproveDialog({ rows, period, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogTitle className="font-condensed text-2xl font-bold text-heading">{one ? `Approve ${regName(regs[0])}` : `Approve ${rows.length} Registers`}</DialogTitle>
+        <DialogTitle className="text-2xl font-bold leading-[1.14] text-heading">{one ? `Approve ${regName(regs[0])}` : `Approve ${rows.length} Registers`}</DialogTitle>
         <DialogDescription className="text-sm text-[#363636]">Read what you are agreeing to. Tick to agree, then approve.</DialogDescription>
         <ol className="mt-1 grid list-decimal gap-1.5 pl-5 text-sm text-[#363636]">
           {terms.map((t, i) => (
@@ -119,7 +119,7 @@ function ApproveDialog({ rows, period, onClose, onSaved }) {
 const regName = (r) => `${r.boundary}, ${r.team}`;
 const regLink = (r, period) => `/supervisor/registers/${encodeURIComponent(r.id)}?period=${period.k}`;
 const smallOutline =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-sm border border-primary bg-white px-3 text-sm font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-primary bg-white px-5 text-base font-medium text-primary hover:bg-[#FBEEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 const KIND = {
   missing: { Icon: Clock, cls: "bg-[#FFF4F4] text-[#B91900]" },
@@ -136,15 +136,17 @@ const TITLE = {
   absent: (it) => `${it.worker.name} is absent today`,
 };
 
-function Card({ id, title, count, text, children, action }) {
+/** Panel with a header like View Register's: icon, heading, one line of description. */
+function Card({ id, icon: Icon, title, count, text, children, action }) {
   return (
-    <section aria-labelledby={id} className="rounded-lg border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 id={id} className="font-condensed text-xl font-bold text-heading">
-            {title} {count != null && <span className="font-sans text-base font-medium text-muted-foreground">({count})</span>}
+    <section aria-labelledby={id} className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 pb-5 pt-6">
+        <div className="min-w-0 flex-1">
+          <h2 id={id} className="flex items-center gap-2 text-xl font-bold leading-[1.14] text-heading">
+            {Icon && <Icon className="size-6 shrink-0 text-primary" aria-hidden="true" />}
+            {title} {count != null && <span className="text-base font-normal tabular-nums text-muted-foreground">({count})</span>}
           </h2>
-          {text && <p className="mt-0.5 text-sm text-[#363636]">{text}</p>}
+          {text && <p className="mt-2 text-base leading-[1.37] text-muted-foreground">{text}</p>}
         </div>
         {action}
       </div>
@@ -156,66 +158,76 @@ function Card({ id, title, count, text, children, action }) {
 /** Exceptions first: one row per thing, one clear action, gone once handled. */
 function Attention({ items, onCheck, onDone }) {
   return (
-    <Card id="attention-h" title="Needs Your Attention" count={items.length} text={items.length ? "A register can be approved once nothing on it is left here." : null}>
+    <Card id="attention-h" icon={BellRing} title="Needs Your Attention" count={items.length} text={items.length ? "A register can be approved once nothing on it is left here." : null}>
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 px-5 py-6 text-sm text-[#363636]">
+        <p className="flex items-center gap-2 px-6 py-6 text-base text-[#363636]">
           <CircleCheck className="size-5 text-[#00703C]" aria-hidden="true" /> Nothing to check. Every day so far is marked and checked.
         </p>
       ) : (
-        <ul>
-          {items.map((it) => {
-            const k = KIND[it.type];
-            return (
-              <li key={it.id} className="flex flex-wrap items-center gap-4 border-b border-border px-5 py-3.5 last:border-0">
-                <span className={`grid size-9 shrink-0 place-items-center rounded-full ${k.cls}`} aria-hidden="true">
-                  <k.Icon className="size-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-foreground">{TITLE[it.type](it)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {it.type === "missing" ? (
-                      <>
-                        {it.reg.marker} marks this team · Check-in closes at {SESSION.closes}
-                        {it.reminded && " · Reminder sent"}
-                      </>
-                    ) : (
-                      <>
-                        <Link to={regLink(it.reg, it.period)} className="text-primary underline">
-                          {regName(it.reg)}
-                        </Link>{" "}
-                        · {it.period.label} · {it.what}
-                      </>
-                    )}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  {it.type === "missing" ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={it.reminded}
-                        onClick={() => {
-                          supervisorActions.remind(it.reg);
-                          onDone(`Reminder sent to ${it.reg.marker}.`);
-                        }}
-                        className={`${smallOutline} disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:hover:bg-white`}
-                      >
-                        {it.reminded ? "Reminder Sent" : `Remind ${it.reg.marker.split(" ")[0]}`}
-                      </button>
-                      <Link to={regLink(it.reg, it.period)} className={smallOutline}>
-                        Open Register
-                      </Link>
-                    </>
-                  ) : (
-                    <button type="button" onClick={() => onCheck(it)} className={smallOutline} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`}>
-                      Check This Day
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        PERIODS.filter((p) => items.some((it) => it.period.k === p.k)).map((p) => (
+          <div key={p.k}>
+            <h3 className="border-b border-border bg-[#FAFAFA] px-6 py-2.5 text-sm font-bold text-heading">
+              {p.label}, {p.from.slice(0, 6)} - {p.to.slice(0, 6)}
+              <span className="ml-2 font-normal text-muted-foreground">{p.state === "running" ? "Running. Fix these now." : "Closed. Check these to approve."}</span>
+            </h3>
+            <ul>
+              {items
+                .filter((it) => it.period.k === p.k)
+                .map((it) => {
+                  const k = KIND[it.type];
+                  return (
+                    <li key={it.id} className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-4 last:border-0">
+                      <span className={`grid size-10 shrink-0 place-items-center rounded-full ${k.cls}`} aria-hidden="true">
+                        <k.Icon className="size-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-bold leading-[1.37] text-foreground">{TITLE[it.type](it)}</p>
+                        <p className="text-sm leading-[1.37] text-muted-foreground">
+                          {it.type === "missing" ? (
+                            <>
+                              {it.reg.marker} marks this team · Check-in closes at {SESSION.closes}
+                              {it.reminded && " · Reminder sent"}
+                            </>
+                          ) : (
+                            <>
+                              <Link to={regLink(it.reg, it.period)} className="text-primary underline">
+                                {regName(it.reg)}
+                              </Link>{" "}
+                              · {it.what}
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        {it.type === "missing" ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={it.reminded}
+                              onClick={() => {
+                                supervisorActions.remind(it.reg);
+                                onDone(`Reminder sent to ${it.reg.marker}.`);
+                              }}
+                              className={`${smallOutline} disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:hover:bg-white`}
+                            >
+                              {it.reminded ? "Reminder Sent" : `Remind ${it.reg.marker.split(" ")[0]}`}
+                            </button>
+                            <Link to={regLink(it.reg, it.period)} className={smallOutline}>
+                              Open Register
+                            </Link>
+                          </>
+                        ) : (
+                          <button type="button" onClick={() => onCheck(it)} className={smallOutline} aria-label={`Check this day: ${it.worker.name}, ${DAYS[it.day - 1].date}`}>
+                            Check This Day
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        ))
       )}
     </Card>
   );
@@ -237,6 +249,7 @@ function ReadyToApprove({ period, rows, waiting, onDone }) {
   return (
     <Card
       id={`ready-h-${period.k}`}
+      icon={ClipboardCheck}
       title={`Ready to Approve: ${period.label}`}
       count={rows.length}
       text={`${period.from} - ${period.to}. This period has closed. ${rows.length ? "Every day is marked and nothing is left to check." : ""}`}
@@ -249,15 +262,15 @@ function ReadyToApprove({ period, rows, waiting, onDone }) {
       }
     >
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted-foreground">
+        <p className="px-6 py-6 text-base text-muted-foreground">
           {waiting ? `${waiting} ${waiting === 1 ? "register has" : "registers have"} days to check above first.` : `Every register for ${period.label} is approved.`}
         </p>
       ) : (
-        <div className="overflow-x-auto px-5 py-3">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left">
             <caption className="sr-only">Registers ready to approve for {period.label}</caption>
             <thead>
-              <tr className="bg-muted">
+              <tr className="border-y border-border bg-muted">
                 <th scope="col" className="w-12 px-4 py-3">
                   <Tick checked={all} label="Select all registers ready to approve" onChange={() => setPicked(all ? new Set() : new Set(rows.map((x) => x.r.id)))} />
                 </th>
@@ -319,15 +332,15 @@ function ReadyToApprove({ period, rows, waiting, onDone }) {
 /** The running period: every register can be opened and fixed, none can be approved until it closes. */
 function RunningPeriod({ period, rows }) {
   return (
-    <Card id="running-h" title={`${period.label}: Still Running`} text={`${period.from} - ${period.to}. Fix days and workers now. Approval opens when the period closes on ${period.to}.`}>
+    <Card id="running-h" icon={CalendarClock} title={`${period.label}: Still Running`} text={`${period.from} - ${period.to}. Fix days and workers now. Approval opens when the period closes on ${period.to}.`}>
       <ul>
         {rows.map(({ r, st, issues }) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-4 border-b border-border px-5 py-3 last:border-0">
+          <li key={r.id} className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-4 last:border-0">
             <div className="min-w-0 flex-1">
-              <Link to={regLink(r, period)} className="text-sm font-medium text-primary underline">
+              <Link to={regLink(r, period)} className="text-base font-medium text-primary underline">
                 {regName(r)}
               </Link>
-              <span className="block text-xs text-muted-foreground">
+              <span className="mt-0.5 block text-sm text-muted-foreground">
                 {r.id} · {st.workers} workers · Marked by {r.marker} · {st.daysMarked} of {st.daysSoFar} days so far
               </span>
             </div>
@@ -348,15 +361,15 @@ function RunningPeriod({ period, rows }) {
 function Approved({ rows }) {
   if (!rows.length) return null;
   return (
-    <Card id="approved-h" title="Approved" count={rows.length}>
+    <Card id="approved-h" icon={CircleCheck} title="Approved" count={rows.length}>
       <ul>
         {rows.map(({ r, period, status }) => (
-          <li key={`${r.id}|${period.k}`} className="flex flex-wrap items-center gap-4 border-b border-border px-5 py-3 last:border-0">
+          <li key={`${r.id}|${period.k}`} className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-4 last:border-0">
             <div className="min-w-0 flex-1">
-              <Link to={regLink(r, period)} className="text-sm font-medium text-primary underline">
+              <Link to={regLink(r, period)} className="text-base font-medium text-primary underline">
                 {regName(r)}
               </Link>
-              <span className="block text-xs text-muted-foreground">
+              <span className="mt-0.5 block text-sm text-muted-foreground">
                 {period.label} · Approved by {status.by} on {new Date(status.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
               </span>
             </div>
@@ -394,11 +407,13 @@ export default function SupervisorHome() {
     <AppShell>
       <SupervisorLayout>
         <Breadcrumb items={[{ label: "Home", to: "/" }, { label: "My Work" }]} />
-        <h1 className="mt-3 font-condensed text-3xl font-bold text-heading">My Work</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <div>
+          <h1 className="font-condensed text-[40px] font-bold leading-[1.14] text-heading">My Work</h1>
+          <p className="mt-2 text-base leading-[1.37] text-muted-foreground">
           {SUPERVISOR.area} · Today is {DAYS[TODAY - 1].date} 2026, day {TODAY - running.days[0] + 1} of {running.label}
-        </p>
-        <div className="mt-4 grid gap-4">
+          </p>
+        </div>
+        <div className="grid gap-4">
           <div>
             <StatStrip>
               <Stat label="Registers" value={SUP_REGISTERS.length} />
