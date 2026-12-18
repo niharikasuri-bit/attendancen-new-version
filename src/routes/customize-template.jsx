@@ -2,12 +2,12 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
-import { emptyAreas, levelsOf } from "@/lib/boundaries";
+import { AREA_LEVELS, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { attendanceActions, getRegisters, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
-import { BoundaryPicker } from "@/components/boundary-picker";
+import { ChipMultiSelect } from "@/components/chip-multiselect";
 import { hasGeneratedRegisters } from "./attendance-home";
 import { AlertCard, Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
 
@@ -528,7 +528,6 @@ export default function CustomizeTemplate() {
   const [sharedTimes, setSharedTimes] = useState(() => ({ windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows() }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
   const [existsAlertOpen, setExistsAlertOpen] = useState(false);
-  const [pickerVersion, setPickerVersion] = useState(() => (params.get("bv") === "a" ? "a" : "b"));
 
   const step = STEPS[stepIndex].id;
   const picked = events.filter((e) => e.picked);
@@ -562,6 +561,16 @@ export default function CustomizeTemplate() {
     return picks.length > 0 && picks.every((p) => have.has(`${p.level}|${p.name}`));
   };
   const whereRows = sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
+  // The levels asked for first; each gets a column of boundary dropdowns. Starts from the levels already picked.
+  const [whereLevels, setWhereLevels] = useState(() => levelOrder([...new Set([...levelsOf(sharedAreas), ...saved.flatMap((x) => levelsOf(x.setup?.areas))])]));
+  const whereCols = `200px repeat(${whereLevels.length}, minmax(0, 1fr))`;
+  // Dropping a level clears its boundaries, for all events.
+  const chooseLevels = (list) => {
+    setWhereLevels(list);
+    const keep = (areas) => Object.fromEntries(AREA_LEVELS.map((l) => [l, list.includes(l) ? areas?.[l] ?? [] : []]));
+    setSharedAreas((a) => keep(a));
+    setSetups((prev) => Object.fromEntries(Object.entries(prev).map(([n, x]) => [n, { ...x, areas: keep(x.areas), levels: levelsOf(keep(x.areas)) }])));
+  };
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -576,7 +585,7 @@ export default function CustomizeTemplate() {
       case "events":
         return picked.length > 0 && picked.every((e) => e.from && e.to && e.to >= e.from) && !events.some((e) => nameError(e));
       case "where":
-        return sameWhere ? sharedLevels.length > 0 : picked.every((e) => setupOf(e.name).levels.length > 0);
+        return whereLevels.length > 0 && whereRows.every((e) => whereLevels.every((l) => ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l] ?? []).length > 0));
       case "who":
         return sameRoles ? sharedRoles.length > 0 : picked.every((e) => setupOf(e.name).roles.length > 0);
       case "record":
@@ -717,24 +726,49 @@ export default function CustomizeTemplate() {
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
-                  {/* Two versions to compare: one searchable list, or a list grouped from the state down. */}
-                  <div role="tablist" aria-label="Version" className="mt-5 inline-flex rounded-md border border-[#D6D5D4] bg-[#F3F3F3] p-1">
-                    {[["a", "Version A: One List"], ["b", "Version B: Grouped List"]].map(([v, t]) => (
-                      <button key={v} type="button" role="tab" aria-selected={pickerVersion === v} onClick={() => setPickerVersion(v)} className={`rounded px-3 py-1.5 text-sm font-semibold ${pickerVersion === v ? "bg-white text-[#C84C0E] shadow-sm" : "text-[#505A5F]"}`}>
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                  {whereRows.map((e) => {
-                    const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
-                    const pick = (next) => (e.shared ? setSharedAreas(next) : update(e.name, { areas: next, levels: levelsOf(next) }));
-                    return (
-                      <section key={`${pickerVersion}-${e.name}`} className="mt-5 rounded-md border border-[#D6D5D4] p-4">
-                        {whereRows.length > 1 && <h3 className="mb-3 text-lg font-bold text-[#0B4B66]">{e.name}</h3>}
-                        <BoundaryPicker id={`bp-${e.name.replace(/\W+/g, "-")}`} version={pickerVersion} areas={areas} onChange={pick} />
-                      </section>
-                    );
-                  })}
+                  {/* First the levels (one answer for all events), then a table with a dropdown per level. */}
+                  <Field label="Boundary Level" required tip={BoundaryTip}>
+                    <div className="w-[360px] max-w-full">
+                      <MultiSelect label="Boundary levels" placeholder="Select boundary levels" options={AREA_LEVELS.map((l) => ({ value: l, meta: countOf(levelTotal(l), l) }))} selected={whereLevels} onChange={chooseLevels} />
+                    </div>
+                  </Field>
+                  {whereLevels.length > 0 && (
+                    <div className="mt-6 overflow-visible rounded-md border border-[#D6D5D4]">
+                      <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: whereCols }}>
+                        <span className="px-4 py-2.5">Event</span>
+                        {whereLevels.map((l) => (
+                          <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
+                            {l} <span className="text-[#B91900]">*</span>
+                          </span>
+                        ))}
+                      </div>
+                      {whereRows.map((e) => {
+                        const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
+                        const pick = (level, list) => {
+                          const next = setArea(areas, level, list);
+                          return e.shared ? setSharedAreas(next) : update(e.name, { areas: next, levels: levelsOf(next) });
+                        };
+                        const who = e.shared && !single ? "all events" : e.name;
+                        return (
+                          <div key={e.name} className="grid items-start border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
+                            <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
+                            {whereLevels.map((l) => (
+                              <div key={l} className="border-l border-[#D6D5D4] px-3 py-2">
+                                <ChipMultiSelect
+                                  id={`where-${l}-${e.name.replace(/\W+/g, "-")}`}
+                                  label={`${l} for ${who}`}
+                                  placeholder={`Search ${countOf(levelTotal(l), l)}`}
+                                  options={areaOptions(l)}
+                                  selected={areas?.[l] ?? []}
+                                  onChange={(list) => pick(l, list)}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </>
               )}
 
