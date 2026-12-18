@@ -750,7 +750,7 @@ export default function CustomizeTemplate() {
                         };
                         const who = e.shared && !single ? "all events" : e.name;
                         return (
-                          <div key={e.name} className="grid items-start border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
+                          <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
                             <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
                             {whereLevels.map((l) => (
                               <div key={l} className="border-l border-[#D6D5D4] px-3 py-2">
