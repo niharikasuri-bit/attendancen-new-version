@@ -235,10 +235,19 @@ export default function ViewRegister() {
                     filterBar={<Filters idPrefix="users" {...userFilters} />}
                     list={mapped}
                     actions={
-                      waiting.length === 0 && (
-                        <button onClick={() => navigate(`/attendance/map-template?register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
-                          Map Users
-                        </button>
+                      (mapped.length > 0 || waiting.length === 0) && (
+                        <div className="flex flex-wrap gap-3">
+                          {mapped.length > 0 && (
+                            <button onClick={() => navigate(`/attendance/upload-mapping?view=1&team=1&register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md border border-primary bg-white px-6 text-base font-medium text-primary transition-colors hover:bg-primary/5">
+                              Edit Team Code
+                            </button>
+                          )}
+                          {waiting.length === 0 && (
+                            <button onClick={() => navigate(`/attendance/map-template?register=${registerId}`)} className="flex h-10 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground">
+                              Map Users
+                            </button>
+                          )}
+                        </div>
                       )
                     }
                   />

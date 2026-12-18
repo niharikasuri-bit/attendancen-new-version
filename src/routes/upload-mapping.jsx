@@ -2,7 +2,7 @@ import { CircleCheck } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { TemplateUploadPage } from "@/components/template-upload-page";
 import { useAttendanceStore } from "@/lib/attendance-store";
-import { buildUserMappingTemplate, checkUserMappingTemplate, downloadUserMappingTemplate, uploadUserMappingTemplate } from "@/lib/templates";
+import { buildTeamCodeTemplate, buildUserMappingTemplate, checkTeamCodeFile, checkUserMappingTemplate, downloadUserMappingTemplate, downloadWorkbook, uploadTeamCodeFile, uploadUserMappingTemplate } from "@/lib/templates";
 
 const SAME_DATE = "Same date for all users";
 
@@ -32,6 +32,35 @@ export default function UploadMapping() {
     navigate(`/attendance/registers/${fromRegister}?from=manage`, { state: { toast: `${n} ${n === 1 ? "user" : "users"} mapped successfully` } });
     return true;
   };
+
+  // Edit Team Code (`?team=1`): the same upload screen, with this register's users and only Team Code open.
+  if (fromRegister && params.get("team") === "1") {
+    return (
+      <TemplateUploadPage
+        title="Edit Team Code"
+        previewTitle="Edit Team Code"
+        previewNote={{
+          title: "Info",
+          text: "Only Team Code can be changed. Download the template, change the team codes in Excel, then upload the file on this page.",
+        }}
+        previewSummary={["Team Code only"]}
+        buildTemplate={() => buildTeamCodeTemplate(fromRegister)}
+        downloadTemplate={() => downloadWorkbook(buildTeamCodeTemplate(fromRegister))}
+        upload={(file) => uploadTeamCodeFile(fromRegister, file)}
+        check={(file) => checkTeamCodeFile(fromRegister, file)}
+        describeCheck={({ users, changed }) => `${plural(users, "user")} · ${changed ? `${plural(changed, "team code")} changed` : "no team codes changed"}`}
+        resultHint="how many team codes change"
+        onUploaded={(result) => {
+          const n = result?.changed ?? 0;
+          navigate(`/attendance/registers/${fromRegister}?from=manage`, { state: { toast: n ? `Team codes updated for ${plural(n, "user")}` : "No team codes changed" } });
+          return true;
+        }}
+        backTo={`/attendance/registers/${fromRegister}?from=manage`}
+        success={{ header: () => null, message: () => null }}
+        successFooter={{ againLabel: "Edit Again", nextLabel: "Go to Register", nextTo: `/attendance/registers/${fromRegister}?from=manage` }}
+      />
+    );
+  }
 
   return (
     <TemplateUploadPage

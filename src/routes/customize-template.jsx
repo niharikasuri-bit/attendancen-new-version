@@ -9,7 +9,7 @@ import { attendanceActions, getRegisters, getState } from "@/lib/attendance-stor
 import { InfoTooltip } from "@/components/info-tooltip";
 import { ChipMultiSelect } from "@/components/chip-multiselect";
 import { hasGeneratedRegisters } from "./attendance-home";
-import { AlertCard, Dropdown as DigitDropdown } from "@egovernments/digit-ui-components";
+import { AlertCard, Dropdown as DigitDropdown, TooltipWrapper } from "@egovernments/digit-ui-components";
 
 export const BOUNDARY_LEVELS = [
   { label: "State", count: "1 state" },
@@ -456,8 +456,8 @@ export function SameCheckbox({ label, checked, onChange }) {
 }
 
 /** On/off switch for a yes-or-no setting. */
-function Switch({ checked, onChange, label, locked = false, text, disabled = false }) {
-  return (
+function Switch({ checked, onChange, label, locked = false, text, disabled = false, lockedTip }) {
+  const button = (
     <button
       type="button"
       role="switch"
@@ -472,6 +472,14 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
       </span>
       {text ?? (checked ? "On" : "Off")}
     </button>
+  );
+  // A locked switch explains itself in a DIGIT tooltip on hover or focus.
+  return locked && lockedTip ? (
+    <TooltipWrapper content={lockedTip} placement="left" arrow>
+      <span className="inline-flex">{button}</span>
+    </TooltipWrapper>
+  ) : (
+    button
   );
 }
 
@@ -593,7 +601,8 @@ export default function CustomizeTemplate() {
   const whereColumns = sameWhere ? whereLevels : levelOrder([...new Set(picked.flatMap((e) => eventLevels(e)))]);
   // Different per event: no lines between the level columns (only after Boundary Level).
   const levelLine = (i) => (sameWhere || i === 0 ? "border-l border-[#D6D5D4]" : "");
-  const whereCols = `200px ${sameWhere ? "" : "260px "}repeat(${whereColumns.length}, minmax(0, 1fr))`;
+  // With no level columns yet, the Boundary Level column takes the rest of the row (repeat(0) is not valid CSS).
+  const whereCols = whereColumns.length ? `200px ${sameWhere ? "" : "260px "}repeat(${whereColumns.length}, minmax(0, 1fr))` : `200px ${sameWhere ? "" : "minmax(260px, 360px)"} minmax(0, 1fr)`;
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -809,6 +818,23 @@ export default function CustomizeTemplate() {
                           </div>
                         );
                       })}
+                      {/* Total picked, broken down by level. */}
+                      {whereColumns.length > 0 && (
+                        <div className="grid rounded-b-md border-t border-[#D6D5D4] bg-muted text-sm" style={{ gridTemplateColumns: whereCols }} aria-live="polite">
+                          <span className="px-4 py-2.5 font-bold text-heading">
+                            Total selected: {whereRows.reduce((n, e) => n + whereColumns.reduce((m, l) => m + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0), 0)}
+                          </span>
+                          {!sameWhere && <span className="border-l border-[#D6D5D4]" />}
+                          {whereColumns.map((l, i) => {
+                            const n = whereRows.reduce((sum, e) => sum + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0);
+                            return (
+                              <span key={l} className={`${levelLine(i)} px-4 py-2.5 text-foreground`}>
+                                {n ? countOf(n, l) : "None"}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
@@ -879,7 +905,7 @@ export default function CustomizeTemplate() {
                               <th scope="row" className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left text-sm font-semibold text-foreground">{e.name}</th>
                               <td className={cell}>
                                 {/* At least one check stays on: turning one off locks the other on. */}
-                                <Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} onChange={(face) => setMark({ face })} />
+                                <Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} lockedTip="At least one verification mode is needed." onChange={(face) => setMark({ face })} />
                               </td>
                               {s.face ? (
                                 <>
@@ -899,7 +925,7 @@ export default function CustomizeTemplate() {
                                 </td>
                               )}
                               <td className="border-l border-border px-3 py-2.5 align-middle">
-                                <Switch label={`Signature ${at}`} checked={s.sign} locked={!s.face} onChange={(sign) => setMark({ sign })} />
+                                <Switch label={`Signature ${at}`} checked={s.sign} locked={!s.face} lockedTip="At least one verification mode is needed." onChange={(sign) => setMark({ sign })} />
                               </td>
                             </tr>
                           );

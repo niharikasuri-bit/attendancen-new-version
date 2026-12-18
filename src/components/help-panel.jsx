@@ -10,7 +10,17 @@ const TOPICS = FAQS;
 const PAGE_TERMS = [
   [/^\/attendance\/(customize|register-summary|upload)$/, ["register", "boundary-level", "session", "template"]],
   [/^\/attendance\/(map-template|map-summary|upload-mapping)$/, ["mapping", "register", "enrollment", "template"]],
+  [/^\/attendance\/registers\/.+/, ["active", "team-code", "enrollment", "mapping"]],
   [/^\/attendance\/registers/, ["register", "active", "enrollment", "mapping"]],
+  // Proximity supervisor: the questions each page raises.
+  [/^\/supervisor$/, ["sup-checkin", "sup-waiting", "sup-approve", "sup-locked"]],
+  [/^\/supervisor\/me$/, ["sup-checkin", "sup-own-approval"]],
+  [/^\/supervisor\/registers$/, ["sup-waiting", "sup-approve", "sup-locked"]],
+  [/^\/supervisor\/registers\/.+/, ["sup-accept-reject", "sup-edit", "sup-worker-change", "sup-locked"]],
+  [/^\/supervisor\/waiting$/, ["sup-waiting", "sup-accept-reject"]],
+  [/^\/supervisor\/change-log$/, ["sup-change-log", "sup-edit"]],
+  [/^\/supervisor\/approve$/, ["sup-billing-period", "sup-approve", "sup-locked", "sup-send-payment"]],
+  [/^\/supervisor\/audit-log$/, ["sup-audit", "sup-change-log"]],
   [/^\/attendance\/audit-log$/, ["register", "template", "mapping", "active"]],
 ];
 const DEFAULT_TERMS = ["register", "boundary-level", "template", "mapping"];
@@ -197,7 +207,9 @@ export function HelpPanel({ id, onClose }) {
   const termIds = PAGE_TERMS.find(([re]) => re.test(path))?.[1] ?? DEFAULT_TERMS;
   const terms = termIds.map((s) => TOPICS.find((t) => t.id === s));
   // Tutorials for the flow this page belongs to (getting-started ones elsewhere).
-  const flowTutorials = TUTORIALS.filter((t) => t.topic === pageTopic(path));
+  // Videos made for this page first; otherwise the ones for the flow it belongs to.
+  const pageTutorials = TUTORIALS.filter((t) => t.page?.test(path));
+  const flowTutorials = pageTutorials.length ? pageTutorials : TUTORIALS.filter((t) => t.topic === pageTopic(path) && !t.page);
   const hits = term ? TOPICS.filter((t) => `${t.q} ${t.a}`.toLowerCase().includes(term)) : [];
   // Searching covers everything: documents, videos and the quick links too, not just questions
   const docHits = term ? DOCS.filter((d) => `${d.title} ${d.desc} ${topicLabel(d.topic)}`.toLowerCase().includes(term)) : [];

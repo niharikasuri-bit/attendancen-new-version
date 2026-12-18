@@ -81,7 +81,12 @@ export function TemplateReview({ crumb, templateName, workbook, guide, groups, b
 
         {/* The preview itself, styled like the Excel file. */}
         <section aria-label="Template preview" className="mt-3 overflow-hidden rounded-md border border-border bg-card shadow-sm">
-          {sheet?.caption && <p className="border-b border-border bg-muted px-4 py-2 text-sm font-semibold text-heading">{sheet.caption}</p>}
+          {(sheet?.caption || sheet?.levelsLine) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-border bg-muted px-4 py-2 text-sm font-semibold text-heading">
+              {sheet.caption && <p>{sheet.caption}</p>}
+              {sheet.levelsLine && <p>Boundary levels: {sheet.levelsLine}</p>}
+            </div>
+          )}
           <div className="max-h-[420px] overflow-auto bg-card">{sheet && <SheetTable sheet={sheet} toneFor={toneFor} minRows={8} />}</div>
           {sheets.length > 1 && (
             <div role="tablist" aria-label="Sheets" className="flex flex-wrap gap-1 border-t border-border bg-muted px-3 py-2">

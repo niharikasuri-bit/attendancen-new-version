@@ -243,23 +243,23 @@ export default function MapTemplate() {
   const [eventModes, setEventModes] = useState(saved?.eventModes ?? {});
   // "Same for all events" is ticked by default, like the checkboxes in the template setup.
   const [datesMode, setDatesMode] = useState(saved?.datesMode ?? "same");
-  const [teamInfoOpen, setTeamInfoOpen] = useState(true);
   const modeOf = (e) => eventModes[e.name] || SAME_FOR_USERS;
   const oneDate = enrollmentDate || "2026-02-12";
   const dateOf = (e) => eventDates[e.name] || e.from;
   // Each event has its own enrollment date; registers without an event share one date.
   const useOne = !events.length;
   // Ticked: one row for all events, running from the first event's start to the last event's end.
-  const sameDates = events.length > 1 && datesMode === "same";
   // The shared date must fall on a day when every selected event is running: from the latest start to the earliest end.
   const allEvents = events.length ? { name: "All events", all: true, from: events.map((e) => e.from).sort().at(-1), to: events.map((e) => e.to).sort()[0] } : null;
   const noCommonDay = !!allEvents && allEvents.from > allEvents.to;
+  // The "same date" box only shows when the events overlap on at least one day.
+  const canShareDate = events.length > 1 && !noCommonDay;
+  const sameDates = canShareDate && datesMode === "same";
   const dateRows = sameDates ? [allEvents] : events;
   const modeFor = (e) => (sameDates ? modeOf(allEvents) : modeOf(e));
   const dateFor = (e) => (sameDates ? dateOf(allEvents) : dateOf(e));
   const eventError = (e) => {
     if (modeOf(e) === PER_USER) return "";
-    if (e.all && noCommonDay) return "These events never run on the same day. Untick the box to choose a date for each event.";
     if (dateOf(e) >= e.from && dateOf(e) <= e.to) return "";
     return e.all ? `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when every event is running.` : `Choose a date between ${shortDate(e.from)} and ${longDate(e.to)}, when ${e.name} runs.`;
   };
@@ -273,7 +273,7 @@ export default function MapTemplate() {
     attendanceActions.setMappingOptions({
       enrollment: PER_EVENT,
       enrollmentDate: oneDate,
-      datesMode,
+      datesMode: noCommonDay ? "different" : datesMode,
       eventDates: Object.fromEntries(events.filter((e) => modeFor(e) === SAME_FOR_USERS).map((e) => [e.name, dateFor(e)])),
       eventModes: Object.fromEntries(events.map((e) => [e.name, modeFor(e)])),
     });
@@ -355,7 +355,7 @@ export default function MapTemplate() {
                   />
                 ) : (
                   <>
-                  {events.length > 1 && <SameCheckbox label="Use the same enrollment date for all events" checked={datesMode === "same"} onChange={(on) => setDatesMode(on ? "same" : "different")} />}
+                  {canShareDate && <SameCheckbox label="Use the same enrollment date for all events" checked={datesMode === "same"} onChange={(on) => setDatesMode(on ? "same" : "different")} />}
                   <EventTable
                     columns={["Event", req("Enrollment date is"), "Enrollment date", <span className="-my-2.5 block border-l border-border py-2.5 pl-4">De-enrollment date</span>]}
                     template={DATE_TABLE}
@@ -426,25 +426,14 @@ export default function MapTemplate() {
                 <p className="mt-1 text-sm text-muted-foreground">
                   Users with the same team code work together in one team.
                 </p>
-                {teamInfoOpen && (
-                  <div className="relative mt-4">
-                    <AlertCard
-                      variant="default"
-                      label="Info"
-                      style={{ maxWidth: "none" }}
-                      text="Add a team code for each user in the template. You can leave it blank."
-                      textStyle={{ color: "#363636", paddingRight: "2rem" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setTeamInfoOpen(false)}
-                      aria-label="Close info"
-                      className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
+                <AlertCard
+                  className="mt-4"
+                  variant="default"
+                  label="Info"
+                  style={{ maxWidth: "none" }}
+                  text="Add a team code for each user in the template. You can leave it blank."
+                  textStyle={{ color: "#363636" }}
+                />
               </>
             )}
             </div>

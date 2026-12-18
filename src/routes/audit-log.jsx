@@ -6,6 +6,7 @@ import { backButtonClass } from "@/components/flow-controls";
 import { FilterBar, FilterSelect } from "@/components/filters";
 import { getRegisters, useAttendanceStore } from "@/lib/attendance-store";
 import { Loader, usePageLoading } from "@/components/loader";
+import { SUPERVISOR, SUP_REGISTERS } from "@/lib/supervisor-data";
 
 const ACTIONS = ["Template Downloaded", "Register Generated", "Register Edited", "Register Deleted", "Users Mapped", "Register Downloaded", "Attendance Edited", "Checked In", "Checked Out", "User Added", "Users Uploaded"];
 
@@ -19,13 +20,17 @@ const formatDateTime = (iso) =>
 
 const COLUMNS = ["Register Name", "Action", "Details", "Role", "Date & Time"];
 
-export default function AuditLog() {
+/** The audit log of one role: the campaign admin's by default, or the proximity supervisor's own actions. */
+export default function AuditLog({ role = "admin" }) {
+  const sup = role === "supervisor";
   const [action, setAction] = useState("");
   const loading = usePageLoading();
   const [register, setRegister] = useState("");
   const store = useAttendanceStore();
   const registerIds = useMemo(() => new Map(getRegisters(store).map((r) => [r.name, r.id])), [store]);
-  const entries = useMemo(() => [...store.auditLog, ...SEED_LOG], [store.auditLog]);
+  // Only this role's entries.
+  const entries = useMemo(() => [...store.auditLog, ...SEED_LOG].filter((e) => (e.role === SUPERVISOR.role) === sup), [store.auditLog, sup]);
+  const supReg = (id) => SUP_REGISTERS.find((r) => r.id === id);
   const visible = useMemo(
     () => entries.filter((e) => (!register || e.register === register) && (!action || e.action === action)),
     [entries, register, action],
@@ -35,7 +40,7 @@ export default function AuditLog() {
     <AppShell>
       <main className="min-w-0 flex-1 bg-muted/40 px-6 pb-28 pt-4">
         <div className="w-full">
-          <Breadcrumb items={[{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Audit Log" }]} />
+          <Breadcrumb items={sup ? [{ label: "Home", to: "/campaign" }, { label: "Attendance", to: "/supervisor" }, { label: "Audit Log" }] : [{ label: "Home", to: "/campaign" }, { label: "Attendance Setup & Management", to: "/attendance" }, { label: "Audit Log" }]} />
 
           <div className="mt-4 rounded-lg border border-border bg-card px-6 py-5">
             <h1 className="font-condensed text-3xl font-bold text-heading">Audit Log</h1>
@@ -51,7 +56,7 @@ export default function AuditLog() {
                 onChange={setRegister}
                 options={Array.from(new Set(entries.map((e) => e.register).filter(Boolean))).sort()}
               />
-              <FilterSelect label="Action" value={action} onChange={setAction} options={ACTIONS} />
+              <FilterSelect label="Action" value={action} onChange={setAction} options={sup ? [...new Set(entries.map((e) => e.action))].sort() : ACTIONS} />
             </FilterBar>
           </div>
 
@@ -88,7 +93,11 @@ export default function AuditLog() {
                   {!loading && visible.map((e) => (
                     <tr key={e.id} className="border-b border-border transition-colors last:border-0 hover:bg-muted/40">
                       <td className="px-4 py-3 text-sm font-medium">
-                        {registerIds.has(e.register) ? (
+                        {sup && supReg(e.register) ? (
+                          <Link className="text-primary underline" to={`/supervisor/registers/${encodeURIComponent(e.register)}`}>
+                            {e.register}
+                          </Link>
+                        ) : registerIds.has(e.register) ? (
                           <Link className="text-primary underline" to={`/attendance/registers/${registerIds.get(e.register)}?from=audit-log`}>
                             {e.register}
                           </Link>
@@ -112,7 +121,7 @@ export default function AuditLog() {
       </main>
 
       <FlowFooter>
-        <Link to="/attendance" className={backButtonClass}>
+        <Link to={sup ? "/supervisor" : "/attendance"} className={backButtonClass}>
           <ChevronLeft className="size-4" /> Back
         </Link>
       </FlowFooter>

@@ -31,6 +31,7 @@ const TITLES = {
   "/supervisor/approve": "Approve Registers",
   "/supervisor/waiting": "Days Waiting",
   "/supervisor/me": "My Attendance",
+  "/supervisor/audit-log": "Audit Log",
   "/users": "User Management",
   "/users/new": "Add User",
   "/users/upload": "Bulk Upload Users",
@@ -94,6 +95,7 @@ export default function App() {
       <Route path="/supervisor/change-log" element={<SupervisorLog />} />
       <Route path="/supervisor/approve" element={<SupervisorApprove />} />
       <Route path="/supervisor/waiting" element={<SupervisorWaiting />} />
+      <Route path="/supervisor/audit-log" element={<AuditLog role="supervisor" />} />
       <Route path="/users" element={<UserManagement />} />
       <Route path="/users/new" element={<AddUser />} />
       <Route path="/users/upload" element={<BulkUploadUsers />} />

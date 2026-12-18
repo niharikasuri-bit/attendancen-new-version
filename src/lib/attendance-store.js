@@ -290,6 +290,20 @@ export const attendanceActions = {
     attendanceActions.log([{ action: "User Not Mapped", register: register.name, details: `${user.name} not mapped to this register · ${reason}` }]);
   },
 
+  /** New team codes for users on one register, from the Edit Team Code upload: { workerId: code }. */
+  setTeamCodes(register, codes) {
+    const s = getState();
+    let changed = 0;
+    const users = s.users.map((u) => {
+      if (u.registerId !== register.id || !(u.workerId in codes) || (u.teamCode || "") === codes[u.workerId]) return u;
+      changed++;
+      return { ...u, teamCode: codes[u.workerId] };
+    });
+    setState({ users });
+    attendanceActions.log([{ action: "Team Code Edited", register: register.name, details: `Team codes changed for ${changed} ${changed === 1 ? "user" : "users"}` }]);
+    return changed;
+  },
+
   /** Adds users, replacing any existing user with the same register + worker ID. */
   addUsers(incoming) {
     const s = getState();

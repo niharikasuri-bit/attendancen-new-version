@@ -11,6 +11,7 @@ export function FilterSelect({ label, value, onChange, options }) {
       <label className="block text-sm font-medium text-foreground">{label}</label>
       <div className="relative mt-1">
         <select
+          aria-label={label}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="w-full appearance-none rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-foreground"

@@ -442,6 +442,8 @@ function buildEventTemplate(events) {
           // Shown in the preview: the event's dates beside its tab, and whose attendance it takes above the table.
           tabNote: eventDates(e),
           caption: rolesLine(e.setup),
+          // The boundary levels this event uses, broadest first: "LGA – Ward".
+          levelsLine: LEVEL_ORDER.filter((l) => (e.setup.areas?.[l] ?? []).length || (!e.setup.areas && e.setup.levels?.includes(l))).join(" – "),
           columns,
           rows: areasByEvent[ei].map((a) => {
             const row = columns.map(() => null);
@@ -926,4 +928,62 @@ export async function downloadRegisters(registers, mode) {
 /** Re-downloads a file the user uploaded. */
 export function downloadFile(file) {
   saveBlob(file, file.name);
+}
+
+/* ---------- Edit Team Code ---------- */
+
+/**
+ * The user mapping template for one register, filled in with its users as they are now.
+ * Every column is locked (greyed out) except Team Code.
+ */
+export function buildTeamCodeTemplate(registerId) {
+  const s = getState();
+  const reg = getRegisters(s).find((r) => r.id === registerId);
+  const users = s.users.filter((u) => u.registerId === registerId);
+  const columns = userColumns(true).map((c) => (c.code === USER.teamCode ? { ...c, tone: "auto", help: "Change the team code. Users with the same code are in the same team." } : c.hidden ? c : { ...c, tone: "fixed", help: "Can't be changed here." }));
+  const grey = (value) => ({ value: value ?? "", backgroundColor: "#EEEEEE" });
+  const greyDate = (iso) => (iso ? { ...dateCell(iso), backgroundColor: "#EEEEEE" } : grey(""));
+  const roles = (u) => [0, 1, 2, 3, 4].map((i) => grey((u.role ?? "").split(", ")[i] ?? ""));
+  const rows = users.map((u) => [
+    grey(reg?.name),
+    grey(reg?.event ? (reg.eventFrom && reg.eventTo ? `${reg.event} (${fmtDay(reg.eventFrom)} to ${fmtDay(reg.eventTo)})` : reg.event) : ""),
+    grey(u.boundary || reg?.boundaryName),
+    reg?.boundaryCode ?? null,
+    grey(u.workerId),
+    grey(u.name),
+    grey(u.username || u.workerId),
+    ...roles(u),
+    greyDate(u.enrollmentDate),
+    greyDate(u.deenrollmentDate),
+    u.teamCode || null,
+    crypto.randomUUID(),
+  ]);
+  return {
+    fileName: `${safeFileName(reg?.name ?? "Register")}_Team_Codes.xlsx`,
+    sheets: [{ name: "Users", columns, rows }],
+    audit: { action: "Template Downloaded", register: reg?.name ?? "", details: "Team code template downloaded" },
+  };
+}
+
+/** Reads an uploaded team code file: { workerId: teamCode } for every user row. */
+async function readTeamCodes(file) {
+  const rows = (await readTemplate(file, [USER.workerId, USER.teamCode])).flat();
+  const codes = {};
+  for (const row of rows) if (row.get(USER.workerId)) codes[row.get(USER.workerId)] = row.get(USER.teamCode);
+  if (!Object.keys(codes).length) throw new Error("This file has no users in it.");
+  return codes;
+}
+
+/** Checks an uploaded team code file: how many users it has and how many codes change. */
+export async function checkTeamCodeFile(registerId, file) {
+  const codes = await readTeamCodes(file);
+  const users = getState().users.filter((u) => u.registerId === registerId && u.workerId in codes);
+  return { users: users.length, changed: users.filter((u) => (u.teamCode || "") !== codes[u.workerId]).length };
+}
+
+/** Saves the team codes from an uploaded file. */
+export async function uploadTeamCodeFile(registerId, file) {
+  const codes = await readTeamCodes(file);
+  const reg = getRegisters(getState()).find((r) => r.id === registerId);
+  return { changed: attendanceActions.setTeamCodes(reg, codes) };
 }

@@ -185,7 +185,7 @@ export function TemplatePreviewDialog({ workbook, title, onClose, onConfirm, sum
         <PreviewNote title={note.title} text={note.text} />
 
         {sheet && (
-          <div className="min-h-0 flex-1 overflow-auto bg-card">
+          <div tabIndex={0} role="region" aria-label={`${sheet.name} sheet`} className="min-h-0 flex-1 overflow-auto bg-card">
             <SheetTable sheet={sheet} />
           </div>
         )}
