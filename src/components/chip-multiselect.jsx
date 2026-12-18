@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Checkbox } from "@/components/flow-controls";
+import { Chip } from "@egovernments/digit-ui-components";
 
 /**
  * Multi-select in the DIGIT MultiSelectDropdown style: type in the field to search, tick options in the list,
@@ -87,14 +88,9 @@ export function ChipMultiSelect({ id, label, placeholder, options, selected, onC
       )}
 
       {selected.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-2" role="region" aria-label={`Selected ${label}`}>
+        <div className="digit-tag-container !mb-0 !mt-2" role="region" aria-label={`Selected ${label}`}>
           {visibleChips.map((v) => (
-            <span key={v} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#D6D5D4] bg-[#EFF8FF] pl-3 pr-1.5 text-sm text-[#363636]">
-              <span className="max-w-[140px] truncate">{v}</span>
-              <button type="button" aria-label={`Remove ${v}`} onClick={() => toggle(v)} className="flex size-5 items-center justify-center rounded-full text-[#363636] hover:bg-[#D6D5D4]">
-                <X className="size-3.5" />
-              </button>
-            </span>
+            <Chip key={v} text={v} onClick={() => toggle(v)} />
           ))}
           {extra > 0 && (
             <button type="button" onClick={() => setShowAll(true)} className="text-sm font-semibold text-[#C84C0E] hover:underline">
