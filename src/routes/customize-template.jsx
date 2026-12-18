@@ -560,17 +560,38 @@ export default function CustomizeTemplate() {
     const picks = deepestPicks();
     return picks.length > 0 && picks.every((p) => have.has(`${p.level}|${p.name}`));
   };
+  const levelChoices = AREA_LEVELS.map((l) => ({ value: l, meta: countOf(levelTotal(l), l) }));
   const whereRows = sameWhere ? [{ name: single ? picked[0]?.name : "All events", shared: true }] : picked;
   // The levels asked for first; each gets a column of boundary dropdowns. Starts from the levels already picked.
   const [whereLevels, setWhereLevels] = useState(() => levelOrder([...new Set([...levelsOf(sharedAreas), ...saved.flatMap((x) => levelsOf(x.setup?.areas))])]));
-  const whereCols = `200px repeat(${whereLevels.length}, minmax(0, 1fr))`;
-  // Dropping a level clears its boundaries, for all events.
+  // Shared levels clear boundaries at dropped levels, for all events.
+  const keepLevels = (areas, list) => Object.fromEntries(AREA_LEVELS.map((l) => [l, list.includes(l) ? areas?.[l] ?? [] : []]));
   const chooseLevels = (list) => {
     setWhereLevels(list);
-    const keep = (areas) => Object.fromEntries(AREA_LEVELS.map((l) => [l, list.includes(l) ? areas?.[l] ?? [] : []]));
-    setSharedAreas((a) => keep(a));
-    setSetups((prev) => Object.fromEntries(Object.entries(prev).map(([n, x]) => [n, { ...x, areas: keep(x.areas), levels: levelsOf(keep(x.areas)) }])));
+    setSharedAreas((a) => keepLevels(a, list));
   };
+  // Different per event: each event keeps its own levels (pickLevels) and boundaries.
+  const eventLevels = (e) => (e.shared ? whereLevels : setupOf(e.name).pickLevels ?? levelsOf(setupOf(e.name).areas));
+  const chooseEventLevels = (name, list) => {
+    const areas = keepLevels(setupOf(name).areas, list);
+    update(name, { pickLevels: list, areas, levels: levelsOf(areas) });
+  };
+  // Unticking copies the shared answer to every event; ticking again takes the first event's answer.
+  const setWhereSame = (on) => {
+    if (on) {
+      const f = picked[0] && setupOf(picked[0].name);
+      if (f) {
+        setWhereLevels(f.pickLevels ?? levelsOf(f.areas));
+        setSharedAreas(f.areas ?? emptyAreas());
+      }
+    } else {
+      picked.forEach((e) => update(e.name, { pickLevels: whereLevels, areas: sharedAreas, levels: levelsOf(sharedAreas) }));
+    }
+    setWhereMode(on ? "same" : "different");
+  };
+  // Columns: the shared levels, or every level at least one event uses.
+  const whereColumns = sameWhere ? whereLevels : levelOrder([...new Set(picked.flatMap((e) => eventLevels(e)))]);
+  const whereCols = `200px ${sameWhere ? "" : "260px "}repeat(${whereColumns.length}, minmax(0, 1fr))`;
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -585,7 +606,7 @@ export default function CustomizeTemplate() {
       case "events":
         return picked.length > 0 && picked.every((e) => e.from && e.to && e.to >= e.from) && !events.some((e) => nameError(e));
       case "where":
-        return whereLevels.length > 0 && whereRows.every((e) => whereLevels.every((l) => ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l] ?? []).length > 0));
+        return whereRows.every((e) => eventLevels(e).length > 0 && eventLevels(e).every((l) => ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l] ?? []).length > 0));
       case "who":
         return sameRoles ? sharedRoles.length > 0 : picked.every((e) => setupOf(e.name).roles.length > 0);
       case "record":
@@ -725,18 +746,25 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
-                  {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={(on) => setWhereMode(on ? "same" : "different")} />}
-                  {/* First the levels (one answer for all events), then a table with a dropdown per level. */}
-                  <Field label="Boundary Level" required tip={BoundaryTip}>
-                    <div className="w-[360px] max-w-full">
-                      <MultiSelect label="Boundary levels" placeholder="Select boundary levels" options={AREA_LEVELS.map((l) => ({ value: l, meta: countOf(levelTotal(l), l) }))} selected={whereLevels} onChange={chooseLevels} />
-                    </div>
-                  </Field>
-                  {whereLevels.length > 0 && (
+                  {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
+                  {/* Same for all events: the levels first, then one row. Different: each event picks its own levels in the table. */}
+                  {sameWhere && (
+                    <Field label="Boundary Level" required tip={BoundaryTip}>
+                      <div className="w-[360px] max-w-full">
+                        <MultiSelect label="Boundary levels" placeholder="Select boundary levels" options={levelChoices} selected={whereLevels} onChange={chooseLevels} />
+                      </div>
+                    </Field>
+                  )}
+                  {(!sameWhere || whereLevels.length > 0) && (
                     <div className="mt-6 overflow-visible rounded-md border border-[#D6D5D4]">
                       <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: whereCols }}>
                         <span className="px-4 py-2.5">Event</span>
-                        {whereLevels.map((l) => (
+                        {!sameWhere && (
+                          <span className="flex items-center gap-1.5 border-l border-[#D6D5D4] px-4 py-2.5">
+                            Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
+                          </span>
+                        )}
+                        {whereColumns.map((l) => (
                           <span key={l} className="border-l border-[#D6D5D4] px-4 py-2.5">
                             {l} <span className="text-[#B91900]">*</span>
                           </span>
@@ -744,6 +772,7 @@ export default function CustomizeTemplate() {
                       </div>
                       {whereRows.map((e) => {
                         const areas = e.shared ? sharedAreas : setupOf(e.name).areas;
+                        const levels = eventLevels(e);
                         const pick = (level, list) => {
                           const next = setArea(areas, level, list);
                           return e.shared ? setSharedAreas(next) : update(e.name, { areas: next, levels: levelsOf(next) });
@@ -752,18 +781,29 @@ export default function CustomizeTemplate() {
                         return (
                           <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
                             <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
-                            {whereLevels.map((l) => (
-                              <div key={l} className="border-l border-[#D6D5D4] px-3 py-2">
-                                <ChipMultiSelect
-                                  id={`where-${l}-${e.name.replace(/\W+/g, "-")}`}
-                                  label={`${l} for ${who}`}
-                                  placeholder={`Search ${countOf(levelTotal(l), l)}`}
-                                  options={areaOptions(l)}
-                                  selected={areas?.[l] ?? []}
-                                  onChange={(list) => pick(l, list)}
-                                />
+                            {!sameWhere && (
+                              <div className="flex border-l border-[#D6D5D4] px-3 py-2">
+                                <MultiSelect label={`Boundary levels for ${e.name}`} placeholder="Select boundary levels" options={levelChoices} selected={levels} onChange={(list) => chooseEventLevels(e.name, list)} />
                               </div>
-                            ))}
+                            )}
+                            {whereColumns.map((l) =>
+                              levels.includes(l) ? (
+                                <div key={l} className="border-l border-[#D6D5D4] px-3 py-2">
+                                  <ChipMultiSelect
+                                    id={`where-${l}-${e.name.replace(/\W+/g, "-")}`}
+                                    label={`${l} for ${who}`}
+                                    placeholder={`Search ${countOf(levelTotal(l), l)}`}
+                                    options={areaOptions(l)}
+                                    selected={areas?.[l] ?? []}
+                                    onChange={(list) => pick(l, list)}
+                                  />
+                                </div>
+                              ) : (
+                                <span key={l} className="border-l border-[#D6D5D4] bg-[#FAFAFA] px-4 py-4 text-sm text-[#505A5F]" aria-label={`${l} not used for ${e.name}`}>
+                                  —
+                                </span>
+                              ),
+                            )}
                           </div>
                         );
                       })}
