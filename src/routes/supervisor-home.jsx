@@ -4,7 +4,7 @@ import { ClipboardList, Zap } from "lucide-react";
 import { AppShell, Breadcrumb } from "@/components/app-shell";
 import { PageHead, SupervisorLayout, Toast } from "@/components/supervisor-ui";
 import { ActionLink, CheckInCard, LandingSection, MetricCard, QuickActionCard } from "@/components/supervisor-kit";
-import { PERIOD, SUPERVISOR, SUP_REGISTERS, TODAY, absentOn, amountUpTo, money, readyAll, useSupervisorStore, waitingAll, waitingOf } from "@/lib/supervisor-data";
+import { PERIOD, PERIODS, SUPERVISOR, SUP_REGISTERS, TODAY, absentOn, amountUpTo, money, readyAll, statusOf, useSupervisorStore, waitingAll } from "@/lib/supervisor-data";
 
 const sinceYesterday = (d, fmt = (n) => n) => (d ? `${d > 0 ? "+" : "-"}${fmt(Math.abs(d))} since yesterday` : "No change since yesterday");
 
@@ -19,6 +19,9 @@ export default function SupervisorHome() {
   const absentDelta = absent - absentOn(store, TODAY - 1);
   const amount = amountUpTo(store, PERIOD, TODAY);
   const amountDelta = amount - amountUpTo(store, PERIOD, TODAY - 1);
+  // Approved registers of the latest period that has any.
+  const approvedPeriod = [...PERIODS].reverse().find((p) => SUP_REGISTERS.some((r) => statusOf(store, r, p).state === "approved"));
+  const approvedCount = approvedPeriod ? SUP_REGISTERS.filter((r) => statusOf(store, r, approvedPeriod).state === "approved").length : 0;
   const registersWaiting = SUP_REGISTERS.filter((r) => waiting.some((w) => w.reg.id === r.id)).length;
 
   return (
@@ -40,12 +43,13 @@ export default function SupervisorHome() {
 
         <LandingSection icon={Zap} title="Quick Actions" id="actions-h">
           <div className="grid gap-4 md:grid-cols-2">
-            <QuickActionCard title="View Registers" description="Every register in your area, with each worker's days.">
-              <ActionLink to="/supervisor/registers" label="View all registers" count={registersWaiting} />
-              <ActionLink to="/supervisor/change-log" label="View change log" />
+            <QuickActionCard title="Attendance Registers" description="Every register in your area, with each worker's days.">
+              <ActionLink to="/supervisor/registers" label="View Registers" count={registersWaiting} />
+              <ActionLink to="/supervisor/change-log" label="View Change Log" />
             </QuickActionCard>
-            <QuickActionCard title="Approval" description="Approve registers once the billing period has ended.">
-              <ActionLink to="/supervisor/approve" label="Approve registers" count={ready} />
+            <QuickActionCard title="Register Approval" description="Approve registers once the billing period has ended.">
+              <ActionLink to="/supervisor/approve" label="Approve Registers" count={ready} />
+              <ActionLink to={`/supervisor/registers?status=Locked&period=${approvedPeriod?.k ?? 1}`} label="View Approved Registers" count={approvedCount} />
             </QuickActionCard>
           </div>
         </LandingSection>
