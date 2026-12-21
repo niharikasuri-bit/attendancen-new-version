@@ -486,7 +486,7 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
 /** Boundaries step: how the picks turn into registers. */
 const WHERE_STEPS = [
   { icon: Layers, title: "Pick a level", text: "Choose a level, like LGA or Ward. It sets how big each register's area is." },
-  { icon: MapPin, title: "Pick the boundaries", text: "Choose the boundaries at that level. Each one gets its own register, so 5 wards make 5 registers." },
+  { icon: MapPin, title: "Pick the boundaries", text: "Choose the boundaries at that level. For example, 5 wards make 5 registers." },
   { icon: ListFilter, title: "Get specific if needed", text: "Add a smaller level, like Ward under LGA, to choose exactly which boundaries need a register." },
 ];
 
@@ -769,12 +769,12 @@ export default function CustomizeTemplate() {
                   {whereInfoOpen && whereRows.every((e) => eventLevels(e).length === 0) && (
                     <section aria-labelledby="where-steps-title" className="relative mt-4 rounded-lg border border-border bg-info-bg px-4 py-3">
                       <h3 id="where-steps-title" className="pr-8 text-base font-bold text-heading">
-                        How to choose boundaries?
+                        Each boundary you choose becomes an attendance register
                       </h3>
                       <button
                         type="button"
                         onClick={() => setWhereInfoOpen(false)}
-                        aria-label="Close how to choose boundaries"
+                        aria-label="Close boundary steps"
                         className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         <X className="size-4" aria-hidden="true" />
