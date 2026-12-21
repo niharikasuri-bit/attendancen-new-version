@@ -446,7 +446,7 @@ export const req = (text) => {
 export function SameCheckbox({ label, checked, onChange }) {
   return (
     // Only the box itself toggles; the row and its text are not clickable.
-    <div className={`mt-5 flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left ${checked ? "border-[#F2D5C7] bg-[#FBEEE8]" : "border-[#D6D5D4] bg-[#FAFAFA]"}`}>
+    <div className={`mt-5 flex w-full items-center gap-3 rounded-md border border-[#F2D5C7] bg-[#FBEEE8] px-3 py-2 text-left`}>
       <button type="button" role="checkbox" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="grid size-6 shrink-0 place-items-center rounded-sm">
         <Checkbox checked={checked} size="size-4" />
       </button>
@@ -492,6 +492,7 @@ const BoundaryTip = (
 const dateClass = "w-full rounded-md border border-[#505A5F] bg-card px-2.5 py-1.5 text-sm text-[#505A5F] focus:border-primary focus:outline-none";
 
 export default function CustomizeTemplate() {
+  const [whereInfoOpen, setWhereInfoOpen] = useState(true);
   const navigate = useNavigate();
   // `?step=last` means we came back from the review page: restore the saved answers.
   const [params] = useSearchParams();
@@ -757,6 +758,30 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
+                  {/* Why levels, then places: each place becomes a register; the level sets its size. */}
+                  {whereInfoOpen && (
+                    <div className="relative mt-4">
+                      <AlertCard
+                        variant="default"
+                        label="Info"
+                        style={{ maxWidth: "none" }}
+                        additionalElements={[
+                          <ul key="why" className="list-disc space-y-1 pl-5 text-sm text-[#363636]">
+                            <li>Each place picked gets its own attendance register. For example, picking 5 wards gives 5 registers.</li>
+                            <li>The level decides how big each register's area is. It's one register per LGA, or one per Ward.</li>
+                          </ul>,
+                        ]}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setWhereInfoOpen(false)}
+                        aria-label="Close info"
+                        className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
                   {/* Same for all events: the levels first, then one row. Different: each event picks its own levels in the table. */}
                   {sameWhere && (
