@@ -768,8 +768,8 @@ export default function CustomizeTemplate() {
                         additionalElements={[
                           <ul key="why" className="list-disc space-y-1 pl-5 text-sm text-[#363636]">
                             <li>First pick a level, like LGA or Ward. This sets how big each register's area is.</li>
-                            <li>Then pick the places at that level. Each place gets its own register. For example, 5 wards make 5 registers.</li>
-                            <li>Pick a smaller level so each supervisor only marks the workers near them. Pick more than one level when people work at different levels, like district supervisors at LGA and team supervisors at Ward.</li>
+                            <li>Then pick the boundaries at that level. Each boundary gets its own register. For example, 5 wards make 5 registers.</li>
+                            <li>Add a smaller level, like Ward under LGA, to get specific about exactly which boundaries need a register.</li>
                           </ul>,
                         ]}
                       />
