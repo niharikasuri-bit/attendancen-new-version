@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Layers, ListFilter, MapPin, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { AREA_LEVELS, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
@@ -483,6 +483,13 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
   );
 }
 
+/** Boundaries step: how the picks turn into registers. */
+const WHERE_STEPS = [
+  { icon: Layers, title: "Pick a level", text: "Choose a level, like LGA or Ward. It sets how big each register's area is." },
+  { icon: MapPin, title: "Pick the boundaries", text: "Choose the boundaries at that level. Each one gets its own register, so 5 wards make 5 registers." },
+  { icon: ListFilter, title: "Get specific if needed", text: "Add a smaller level, like Ward under LGA, to choose exactly which boundaries need a register." },
+];
+
 const BoundaryTip = (
   <InfoTooltip label="What is a boundary level?">
     Boundary levels define how a location is divided and organised into different levels, arranged from the broadest to the most specific.
@@ -758,30 +765,43 @@ export default function CustomizeTemplate() {
                 <>
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
-                  {/* Why levels, then places: each place becomes a register; the level sets its size. */}
-                  {whereInfoOpen && (
-                    <div className="relative mt-4">
-                      <AlertCard
-                        variant="default"
-                        label="How registers are made"
-                        style={{ maxWidth: "none" }}
-                        additionalElements={[
-                          <ul key="why" className="list-disc space-y-1 pl-5 text-sm text-[#363636]">
-                            <li>First pick a level, like LGA or Ward. This sets how big each register's area is.</li>
-                            <li>Then pick the boundaries at that level. Each boundary gets its own register. For example, 5 wards make 5 registers.</li>
-                            <li>Add a smaller level, like Ward under LGA, to get specific about exactly which boundaries need a register.</li>
-                          </ul>,
-                        ]}
-                      />
+                  {/* How registers are made, as steps like the upload page. Shown until a level is picked. */}
+                  {whereInfoOpen && whereRows.every((e) => eventLevels(e).length === 0) && (
+                    <section aria-labelledby="where-steps-title" className="relative mt-4 rounded-lg border border-border bg-card px-4 py-3">
+                      <h3 id="where-steps-title" className="pr-8 text-base font-bold text-heading">
+                        How are registers made?
+                      </h3>
                       <button
                         type="button"
                         onClick={() => setWhereInfoOpen(false)}
-                        aria-label="Close info"
+                        aria-label="Close how registers are made"
                         className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         <X className="size-4" aria-hidden="true" />
                       </button>
-                    </div>
+                      <ol className="mt-2 flex flex-col items-stretch gap-1 md:flex-row md:items-center">
+                        {WHERE_STEPS.map(({ icon: Icon, title, text }, i) => (
+                          <li key={title} className="contents">
+                            {i > 0 && (
+                              <span className="flex shrink-0 items-center justify-center text-muted-foreground/60" aria-hidden="true">
+                                <ArrowRight className="hidden size-3.5 md:block" />
+                                <ArrowDown className="size-3.5 md:hidden" />
+                              </span>
+                            )}
+                            <div className="flex flex-1 items-start gap-2 self-stretch rounded-md border border-border bg-info-bg px-3 py-2">
+                              <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold text-heading">
+                                  <span className="sr-only">Step {i + 1}: </span>
+                                  {title}
+                                </span>
+                                <span className="block text-xs leading-snug text-muted-foreground">{text}</span>
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
                   )}
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
                   {/* Same table either way: one "All events" row when the box is ticked, one row per event when it is not. */}
