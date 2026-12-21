@@ -312,12 +312,13 @@ const SESSION_CODE = (i, part) => `HCM_ATTENDANCE_SESSION_${i + 1}_${part}`;
 const TOTAL_HOURS = "HCM_ATTENDANCE_TOTAL_HOURS";
 const DAY_STATUS = "HCM_ATTENDANCE_DAY_STATUS";
 
-/** How the day's attendance follows from the sessions, using the Frequency step's "What counts as a full day". */
+/** How the day's attendance follows from the sessions, using the Frequency step's "How is a two-session day counted?". */
 function dayRule(setup) {
   const recorded = setup.sessions.length;
   if (recorded < 2) return "Present when the session is marked, otherwise Absent";
-  if (setup.fullDay === "Either session counts as a full day") return "Present when either session is marked, otherwise Absent";
-  if (setup.fullDay === "Each session is half a day") return "Half day for one session, Present for both, otherwise Absent";
+  // New wording and the wording saved before it.
+  if (["Full day if either session is attended", "Either session counts as a full day"].includes(setup.fullDay)) return "Present when either session is marked, otherwise Absent";
+  if (["Half day for each session attended", "Each session is half a day"].includes(setup.fullDay)) return "Half day for one session, Present for both, otherwise Absent";
   return "Present only when both sessions are marked, otherwise Absent";
 }
 
@@ -404,7 +405,7 @@ function eventInstructions(events) {
       ...(e.setup.face && e.setup.faceMatch
         ? [`   Face check: ${e.setup.faceMatch}% match, ${oneFaceCheck(e.setup) ? `once a day at ${e.setup.faceFrom}` : `${e.setup.faceChecks} times a day from ${e.setup.faceFrom} to ${e.setup.faceTo}, every ${faceGap(e.setup) ?? "—"}`}. If the face does not match, the PIN can be used.`]
         : []),
-      ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   What counts as a full day: ${e.setup.fullDay}`] : []),
+      ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   How a two-session day is counted: ${e.setup.fullDay}`] : []),
       `   Day attendance: ${dayRule(e.setup)}`,
     ]),
     "",

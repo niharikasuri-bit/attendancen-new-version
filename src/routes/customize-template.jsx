@@ -77,11 +77,19 @@ const faceTimesWrong = (s) => s.face && !oneFaceCheck(s) && !!s.faceFrom && !!s.
 // How the two sessions of a twice-a-day event add up to a working day (asked on Frequency).
 const FREQ_TABLE = "260px 320px minmax(0,1fr)";
 // A function, because req is defined further down this file.
-const fullDayHeader = () => req("What counts as a full day");
-const FULL_DAY = ["Both sessions, or the day does not count", "Either session counts as a full day", "Each session is half a day"];
+const fullDayHeader = () => req("How is a two-session day counted?");
+// Two sessions a day: how they add up to the day's attendance. Each option says what it means for the worker's day.
+const FULL_DAY = [
+  { name: "Full day only if both sessions are attended", description: "Missing either session makes the day Absent" },
+  { name: "Full day if either session is attended", description: "One session is enough for a full day" },
+  { name: "Half day for each session attended", description: "One session is a half day, both are a full day" },
+];
+// Answers saved before the wording changed.
+const OLD_FULL_DAY = ["Both sessions, or the day does not count", "Either session counts as a full day", "Each session is half a day"];
+const fullDayOf = (v) => (OLD_FULL_DAY.includes(v) ? FULL_DAY[OLD_FULL_DAY.indexOf(v)].name : v ?? FULL_DAY[0].name);
 const emptyWindow = () => ({ checkIn: true, opens: "", closes: "", checkOut: true, recorder: "" });
 const emptyWindows = () => [emptyWindow(), emptyWindow()];
-const newEventSetup = () => ({ levels: [], areas: emptyAreas(), roles: [], face: true, sign: true, ...FACE_DEFAULTS, frequency: "Once a day", windows: emptyWindows(), fullDay: FULL_DAY[0] });
+const newEventSetup = () => ({ levels: [], areas: emptyAreas(), roles: [], face: true, sign: true, ...FACE_DEFAULTS, frequency: "Once a day", windows: emptyWindows(), fullDay: FULL_DAY[0].name });
 const sessionCount = (frequency) => (frequency === "Twice a day" ? 2 : 1);
 // Check-in and check-out each have a window: it opens, then closes. Check-out opens once check-in has closed.
 // A closing time is optional: "No closing time" keeps check-in or check-out open for the rest of the day.
@@ -541,7 +549,7 @@ export default function CustomizeTemplate() {
     return Object.fromEntries(MARK_KEYS.map((k) => [k, first?.markMode !== "different" && first?.[k] !== undefined ? first[k] : base[k]]));
   });
   const [freqMode, setFreqMode] = useState(() => first?.freqMode ?? "same");
-  const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency, fullDay: first.fullDay ?? FULL_DAY[0] } : { frequency: "Once a day", fullDay: FULL_DAY[0] }));
+  const [shared, setShared] = useState(() => (first?.freqMode === "same" ? { frequency: first.frequency, fullDay: fullDayOf(first.fullDay) } : { frequency: "Once a day", fullDay: FULL_DAY[0].name }));
   const [recordMode, setRecordMode] = useState(() => first?.recordMode ?? "same");
   const [sharedTimes, setSharedTimes] = useState(() => ({ windows: first?.recordMode === "same" && first.windows ? first.windows : emptyWindows() }));
   const [stepIndex, setStepIndex] = useState(() => (resuming && saved.length ? STEPS.length - 1 : 0));
@@ -1033,7 +1041,7 @@ export default function CustomizeTemplate() {
                         <EventRow template={FREQ_TABLE}>
                           <span className="self-center text-sm font-semibold text-foreground">{single ? picked[0]?.name : "All events"}</span>
                           <DigitSelect label={"Times a day for all events"} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={shared.frequency} onChange={(frequency) => setShared((x) => ({ ...x, frequency }))} width={320} />
-                          {shared.frequency === "Twice a day" ? <DigitSelect label={"What counts as a full day for all events"} options={FULL_DAY} value={shared.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => setShared((x) => ({ ...x, fullDay }))} width={360} /> : <span />}
+                          {shared.frequency === "Twice a day" ? <DigitSelect label={"How a two-session day is counted for all events"} options={FULL_DAY} value={fullDayOf(shared.fullDay)} onChange={(fullDay) => setShared((x) => ({ ...x, fullDay }))} width={360} /> : <span />}
                         </EventRow>
                       </EventTable>
                     </div>
@@ -1047,7 +1055,7 @@ export default function CustomizeTemplate() {
                           <EventRow key={e.name} template={FREQ_TABLE}>
                             <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
                             <DigitSelect label={`Times a day for ${e.name}`} options={FREQUENCIES.map((f) => ({ name: f.label, description: f.chip }))} value={s.frequency} onChange={(frequency) => update(e.name, { frequency })} width={320} />
-                            {s.frequency === "Twice a day" ? <DigitSelect label={`What counts as a full day for ${e.name}`} options={FULL_DAY} value={s.fullDay ?? FULL_DAY[0]} onChange={(fullDay) => update(e.name, { fullDay })} width={360} /> : <span />}
+                            {s.frequency === "Twice a day" ? <DigitSelect label={`How a two-session day is counted for ${e.name}`} options={FULL_DAY} value={fullDayOf(s.fullDay)} onChange={(fullDay) => update(e.name, { fullDay })} width={360} /> : <span />}
                           </EventRow>
                         );
                       })}
