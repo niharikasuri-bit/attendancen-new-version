@@ -783,8 +783,36 @@ export default function CustomizeTemplate() {
                     </div>
                   )}
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
-                  {/* Same table either way: one "All events" row when the box is ticked, one row per event when it is not. */}
-                  {(
+                  {/* Same for all events (or one event): plain fields, one per level. Different per event: the table. */}
+                  {sameWhere ? (
+                    <>
+                      <Field label="Boundary Level" required tip={BoundaryTip}>
+                        <div className="w-[360px] max-w-full">
+                          <ChipMultiSelect id="where-levels" label="Boundary levels" placeholder="Select boundary levels" options={levelChoices} selected={whereLevels} onChange={chooseLevels} />
+                        </div>
+                      </Field>
+                      {whereLevels.map((l) => (
+                        <Field key={l} label={l} required>
+                          <div className="w-[360px] max-w-full">
+                            <ChipMultiSelect
+                              id={`where-${l}-all`}
+                              label={single ? `${l} for ${picked[0]?.name}` : `${l} for all events`}
+                              placeholder={`Search ${countOf(levelTotal(l), l)}`}
+                              options={areaOptions(l)}
+                              selected={sharedAreas?.[l] ?? []}
+                              onChange={(list) => setSharedAreas(setArea(sharedAreas, l, list))}
+                            />
+                          </div>
+                        </Field>
+                      ))}
+                      {whereLevels.length > 0 && (
+                        <p className="mt-5 text-sm text-foreground sm:ml-[240px]" aria-live="polite">
+                          <span className="font-bold text-heading">Total selected: {whereLevels.reduce((n, l) => n + (sharedAreas?.[l]?.length ?? 0), 0)}</span>
+                          {whereLevels.map((l) => ` · ${sharedAreas?.[l]?.length ? countOf(sharedAreas[l].length, l) : `No ${l}`}`).join("")}
+                        </p>
+                      )}
+                    </>
+                  ) : (
                     <div className="mt-6 overflow-visible rounded-md border border-[#D6D5D4]">
                       <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: whereCols }}>
                         <span className="px-4 py-2.5">Event</span>
