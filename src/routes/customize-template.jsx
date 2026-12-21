@@ -487,7 +487,7 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
 const WHERE_STEPS = [
   "Pick a level, like LGA or Ward. It sets how big each register's area is.",
   "Pick the boundaries at that level. For example, 5 wards make 5 registers.",
-  "Narrow down by selecting the smaller boundaries inside from the dropdown, like the wards in an LGA.",
+  "Narrow down by selecting only the ones you need from each dropdown, like specific wards.",
 ];
 
 const BoundaryTip = (
