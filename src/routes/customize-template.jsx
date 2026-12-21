@@ -503,6 +503,9 @@ export default function CustomizeTemplate() {
   // `?step=last` means we came back from the review page: restore the saved answers.
   const [params] = useSearchParams();
   const resuming = params.get("step") !== null;
+  // Local-only trial layout (?split=1 on the dev server): levels first, a divider, then the boundaries under each level.
+  // Never on in the built site.
+  const split = import.meta.env.DEV && params.get("split") === "1";
   const saved = resuming ? getState().templateEvents ?? [] : [];
   const first = saved[0]?.setup;
   // Events from the console, plus any the admin added and named here (those can be removed).
@@ -609,7 +612,9 @@ export default function CustomizeTemplate() {
   // Different per event: no lines between the level columns (only after Boundary Level).
   const levelLine = (i) => (i === 0 ? "border-l border-[#D6D5D4]" : "");
   // With no level columns yet, the Boundary Level column takes the rest of the row (repeat(0) is not valid CSS).
-  const whereCols = whereColumns.length ? `200px 260px repeat(${whereColumns.length}, minmax(0, 1fr))` : "200px minmax(260px, 360px) minmax(0, 1fr)";
+  const whereCols = split
+    ? `200px repeat(${Math.max(whereColumns.length, 1)}, minmax(0, 1fr))`
+    : whereColumns.length ? `200px 260px repeat(${whereColumns.length}, minmax(0, 1fr))` : "200px minmax(260px, 360px) minmax(0, 1fr)";
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -765,7 +770,7 @@ export default function CustomizeTemplate() {
                   <h2 className="text-2xl font-bold text-heading">Where will attendance be taken?</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
                   {/* How registers are made, as steps like the upload page. Shown until a level is picked. */}
-                  {whereInfoOpen && whereRows.every((e) => eventLevels(e).length === 0) && (
+                  {!split && whereInfoOpen && whereRows.every((e) => eventLevels(e).length === 0) && (
                     <div className="relative mt-4">
                       <AlertCard
                         variant="default"
@@ -790,14 +795,54 @@ export default function CustomizeTemplate() {
                     </div>
                   )}
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
+                  {split && (
+                    <>
+                      <h3 className="mt-6 text-lg font-bold text-heading">Which levels?</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">Pick the levels, like LGA and Ward. They set how big each register's area is.</p>
+                      <div className="mt-4 overflow-visible rounded-md border border-[#D6D5D4]">
+                        <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: "200px minmax(260px, 360px)" }}>
+                          <span className="px-4 py-2.5">Event</span>
+                          <span className="border-l border-[#D6D5D4] px-4 py-2.5">
+                            Boundary Level <span className="text-[#B91900]">*</span>
+                          </span>
+                        </div>
+                        {whereRows.map((e) => {
+                          const who = e.shared && !single ? "all events" : e.name;
+                          return (
+                            <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: "200px minmax(260px, 360px)" }}>
+                              <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
+                              <div className="border-l border-[#D6D5D4] px-3 py-2">
+                                <ChipMultiSelect
+                                  id={e.shared ? "where-levels" : `where-levels-${e.name.replace(/\W+/g, "-")}`}
+                                  label={`Boundary levels for ${who}`}
+                                  placeholder="Select boundary levels"
+                                  options={levelChoices}
+                                  selected={eventLevels(e)}
+                                  onChange={(list) => (e.shared ? chooseLevels(list) : chooseEventLevels(e.name, list))}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <hr className="mt-8 border-[#D6D5D4]" />
+                      <h3 className="mt-6 text-lg font-bold text-heading">Which boundaries?</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">Under each level, select the particular boundaries where attendance is taken, like which wards in Bauchi. For example, 5 wards make 5 registers.</p>
+                      {whereColumns.length === 0 && (
+                        <p className="mt-4 rounded-md border border-dashed border-[#D6D5D4] px-4 py-6 text-center text-sm text-muted-foreground">Pick a level above to select its boundaries here.</p>
+                      )}
+                    </>
+                  )}
                   {/* Same table either way: one "All events" row when the box is ticked, one row per event when it is not. */}
-                  {(
+                  {(!split || whereColumns.length > 0) && (
                     <div className="mt-6 overflow-visible rounded-md border border-[#D6D5D4]">
                       <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: whereCols }}>
                         <span className="px-4 py-2.5">Event</span>
-                        <span className="flex items-center gap-1.5 border-l border-[#D6D5D4] px-4 py-2.5">
-                          Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
-                        </span>
+                        {!split && (
+                          <span className="flex items-center gap-1.5 border-l border-[#D6D5D4] px-4 py-2.5">
+                            Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
+                          </span>
+                        )}
                         {whereColumns.map((l, i) => (
                           <span key={l} className={`${levelLine(i)} px-4 py-2.5`}>
                             {l} <span className="text-[#B91900]">*</span>
@@ -815,7 +860,7 @@ export default function CustomizeTemplate() {
                         return (
                           <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
                             <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
-                            <div className="border-l border-[#D6D5D4] px-3 py-2">
+                            {!split && <div className="border-l border-[#D6D5D4] px-3 py-2">
                               <ChipMultiSelect
                                 id={e.shared ? "where-levels" : `where-levels-${e.name.replace(/\W+/g, "-")}`}
                                 label={`Boundary levels for ${who}`}
@@ -824,7 +869,7 @@ export default function CustomizeTemplate() {
                                 selected={levels}
                                 onChange={(list) => (e.shared ? chooseLevels(list) : chooseEventLevels(e.name, list))}
                               />
-                            </div>
+                            </div>}
                             {whereColumns.map((l, i) =>
                               levels.includes(l) ? (
                                 <div key={l} className={`${levelLine(i)} px-3 py-2`}>
@@ -852,7 +897,7 @@ export default function CustomizeTemplate() {
                           <span className="px-4 py-2.5 font-bold text-heading">
                             Total selected: {whereRows.reduce((n, e) => n + whereColumns.reduce((m, l) => m + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0), 0)}
                           </span>
-                          <span className="border-l border-[#D6D5D4]" />
+                          {!split && <span className="border-l border-[#D6D5D4]" />}
                           {whereColumns.map((l, i) => {
                             const n = whereRows.reduce((sum, e) => sum + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0);
                             return (
@@ -879,10 +924,11 @@ export default function CustomizeTemplate() {
                         const levels = e.shared ? allLevels : setupOf(e.name).levels;
                         return (
                           <EventRow key={e.name} template="260px 360px">
-                            <span className="self-center text-sm font-semibold text-foreground">{e.name}</span>
-                            <MultiSelect
+                            <span className="pt-2.5 text-sm font-semibold text-foreground">{e.name}</span>
+                            <ChipMultiSelect
+                              id={e.shared ? "roles-all" : `roles-${e.name.replace(/\W+/g, "-")}`}
                               label={e.shared ? "Roles for all events" : `Roles for ${e.name}`}
-                              placeholder="Select roles..."
+                              placeholder="Select roles"
                               options={offeredRoles(levels).map((r) => ({ value: r.name, meta: `${r.people} ${r.people === 1 ? "user" : "users"}` }))}
                               selected={e.shared ? sharedRoles : setupOf(e.name).roles}
                               onChange={(roles) => (e.shared ? setSharedRoles(roles) : update(e.name, { roles }))}
