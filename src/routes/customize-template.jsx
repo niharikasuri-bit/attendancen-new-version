@@ -763,12 +763,13 @@ export default function CustomizeTemplate() {
                     <div className="relative mt-4">
                       <AlertCard
                         variant="default"
-                        label="Info"
+                        label="How registers are made"
                         style={{ maxWidth: "none" }}
                         additionalElements={[
                           <ul key="why" className="list-disc space-y-1 pl-5 text-sm text-[#363636]">
-                            <li>Each place picked gets its own attendance register. For example, picking 5 wards gives 5 registers.</li>
-                            <li>The level decides how big each register's area is. It's one register per LGA, or one per Ward.</li>
+                            <li>First pick a level, like LGA or Ward. This sets how big each register's area is.</li>
+                            <li>Then pick the places at that level. Each place gets its own register. For example, 5 wards make 5 registers.</li>
+                            <li>Pick a smaller level so each supervisor only marks the workers near them. Pick more than one level when people work at different levels, like district supervisors at LGA and team supervisors at Ward.</li>
                           </ul>,
                         ]}
                       />
