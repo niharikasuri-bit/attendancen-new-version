@@ -446,7 +446,7 @@ export const req = (text) => {
 export function SameCheckbox({ label, checked, onChange }) {
   return (
     // Only the box itself toggles; the row and its text are not clickable.
-    <div className={`mt-5 flex w-full items-center gap-3 rounded-md border border-[#F2D5C7] bg-[#FBEEE8] px-3 py-2 text-left`}>
+    <div className={`mt-5 flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left ${checked ? "border-[#F2D5C7] bg-[#FBEEE8]" : "border-[#D6D5D4] bg-[#FAFAFA]"}`}>
       <button type="button" role="checkbox" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="grid size-6 shrink-0 place-items-center rounded-sm">
         <Checkbox checked={checked} size="size-4" />
       </button>
@@ -601,9 +601,9 @@ export default function CustomizeTemplate() {
   // Columns: the shared levels, or every level at least one event uses.
   const whereColumns = sameWhere ? whereLevels : levelOrder([...new Set(picked.flatMap((e) => eventLevels(e)))]);
   // Different per event: no lines between the level columns (only after Boundary Level).
-  const levelLine = (i) => (sameWhere || i === 0 ? "border-l border-[#D6D5D4]" : "");
+  const levelLine = (i) => (i === 0 ? "border-l border-[#D6D5D4]" : "");
   // With no level columns yet, the Boundary Level column takes the rest of the row (repeat(0) is not valid CSS).
-  const whereCols = whereColumns.length ? `200px ${sameWhere ? "" : "260px "}repeat(${whereColumns.length}, minmax(0, 1fr))` : `200px ${sameWhere ? "" : "minmax(260px, 360px)"} minmax(0, 1fr)`;
+  const whereCols = whereColumns.length ? `200px 260px repeat(${whereColumns.length}, minmax(0, 1fr))` : "200px minmax(260px, 360px) minmax(0, 1fr)";
   const pickedPlaces = (() => {
     const names = [...new Set(deepestPicks().map((p) => p.name))];
     if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
@@ -783,23 +783,14 @@ export default function CustomizeTemplate() {
                     </div>
                   )}
                   {!single && <SameCheckbox label={SAME_LABEL.where} checked={whereMode === "same"} onChange={setWhereSame} />}
-                  {/* Same for all events: the levels first, then one row. Different: each event picks its own levels in the table. */}
-                  {sameWhere && (
-                    <Field label="Boundary Level" required tip={BoundaryTip}>
-                      <div className="w-[360px] max-w-full">
-                        <ChipMultiSelect id="where-levels" label="Boundary levels" placeholder="Select boundary levels" options={levelChoices} selected={whereLevels} onChange={chooseLevels} />
-                      </div>
-                    </Field>
-                  )}
-                  {(!sameWhere || whereLevels.length > 0) && (
+                  {/* Same table either way: one "All events" row when the box is ticked, one row per event when it is not. */}
+                  {(
                     <div className="mt-6 overflow-visible rounded-md border border-[#D6D5D4]">
                       <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: whereCols }}>
                         <span className="px-4 py-2.5">Event</span>
-                        {!sameWhere && (
-                          <span className="flex items-center gap-1.5 border-l border-[#D6D5D4] px-4 py-2.5">
-                            Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
-                          </span>
-                        )}
+                        <span className="flex items-center gap-1.5 border-l border-[#D6D5D4] px-4 py-2.5">
+                          Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
+                        </span>
                         {whereColumns.map((l, i) => (
                           <span key={l} className={`${levelLine(i)} px-4 py-2.5`}>
                             {l} <span className="text-[#B91900]">*</span>
@@ -817,11 +808,16 @@ export default function CustomizeTemplate() {
                         return (
                           <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
                             <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
-                            {!sameWhere && (
-                              <div className="border-l border-[#D6D5D4] px-3 py-2">
-                                <ChipMultiSelect id={`where-levels-${e.name.replace(/\W+/g, "-")}`} label={`Boundary levels for ${e.name}`} placeholder="Select boundary levels" options={levelChoices} selected={levels} onChange={(list) => chooseEventLevels(e.name, list)} />
-                              </div>
-                            )}
+                            <div className="border-l border-[#D6D5D4] px-3 py-2">
+                              <ChipMultiSelect
+                                id={e.shared ? "where-levels" : `where-levels-${e.name.replace(/\W+/g, "-")}`}
+                                label={`Boundary levels for ${who}`}
+                                placeholder="Select boundary levels"
+                                options={levelChoices}
+                                selected={levels}
+                                onChange={(list) => (e.shared ? chooseLevels(list) : chooseEventLevels(e.name, list))}
+                              />
+                            </div>
                             {whereColumns.map((l, i) =>
                               levels.includes(l) ? (
                                 <div key={l} className={`${levelLine(i)} px-3 py-2`}>
@@ -849,7 +845,7 @@ export default function CustomizeTemplate() {
                           <span className="px-4 py-2.5 font-bold text-heading">
                             Total selected: {whereRows.reduce((n, e) => n + whereColumns.reduce((m, l) => m + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0), 0)}
                           </span>
-                          {!sameWhere && <span className="border-l border-[#D6D5D4]" />}
+                          <span className="border-l border-[#D6D5D4]" />
                           {whereColumns.map((l, i) => {
                             const n = whereRows.reduce((sum, e) => sum + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0);
                             return (
