@@ -767,14 +767,14 @@ export default function CustomizeTemplate() {
                   <p className="mt-1 text-sm text-muted-foreground">Choose the boundaries where a supervisor marks attendance for their workers.</p>
                   {/* How registers are made, as steps like the upload page. Shown until a level is picked. */}
                   {whereInfoOpen && whereRows.every((e) => eventLevels(e).length === 0) && (
-                    <section aria-labelledby="where-steps-title" className="relative mt-4 rounded-lg border border-border bg-card px-4 py-3">
+                    <section aria-labelledby="where-steps-title" className="relative mt-4 rounded-lg border border-border bg-info-bg px-4 py-3">
                       <h3 id="where-steps-title" className="pr-8 text-base font-bold text-heading">
-                        How are registers made?
+                        How to choose boundaries?
                       </h3>
                       <button
                         type="button"
                         onClick={() => setWhereInfoOpen(false)}
-                        aria-label="Close how registers are made"
+                        aria-label="Close how to choose boundaries"
                         className="absolute right-3 top-3 rounded-sm p-1 text-[#363636] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         <X className="size-4" aria-hidden="true" />
@@ -788,7 +788,7 @@ export default function CustomizeTemplate() {
                                 <ArrowDown className="size-3.5 md:hidden" />
                               </span>
                             )}
-                            <div className="flex flex-1 items-start gap-2 self-stretch rounded-md border border-border bg-info-bg px-3 py-2">
+                            <div className="flex flex-1 items-start gap-2 self-stretch rounded-md border border-border bg-card px-3 py-2">
                               <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                               <span className="min-w-0">
                                 <span className="block text-sm font-semibold text-heading">
