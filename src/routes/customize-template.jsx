@@ -511,9 +511,9 @@ export default function CustomizeTemplate() {
   // `?step=last` means we came back from the review page: restore the saved answers.
   const [params] = useSearchParams();
   const resuming = params.get("step") !== null;
-  // Local-only trial layout (?split=1 on the dev server): levels first, a divider, then the boundaries under each level.
-  // Never on in the built site.
-  const split = import.meta.env.DEV && params.get("split") === "1";
+  // Boundaries step: levels first, a divider, then the boundaries under each level.
+  // The earlier one-table layout with the info card is kept behind ?split=0 for comparison.
+  const split = params.get("split") !== "0";
   const saved = resuming ? getState().templateEvents ?? [] : [];
   const first = saved[0]?.setup;
   // Events from the console, plus any the admin added and named here (those can be removed).
