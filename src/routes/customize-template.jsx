@@ -486,7 +486,7 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
 /** Boundaries step: how the picks turn into registers. */
 const WHERE_STEPS = [
   "Pick the levels, like LGA and Ward. They set how big each register's area is.",
-  "Under each level, select the particular boundaries you need, like which wards in Bauchi. For example, 5 wards make 5 registers.",
+  "Under each level, select the particular boundaries where attendance is taken, like which wards in Bauchi. For example, 5 wards make 5 registers.",
 ];
 
 const BoundaryTip = (
