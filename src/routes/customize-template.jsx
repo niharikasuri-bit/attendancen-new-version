@@ -493,7 +493,7 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
 
 /** Boundaries step: how the picks turn into registers. */
 const WHERE_STEPS = [
-  "Pick the levels. They decide what area each register covers.",
+  "Pick the levels where registers are needed. Each register covers one boundary at that level.",
   "Under each level, select the particular boundaries where attendance is taken, like which wards in Bauchi. For example, 5 wards make 5 registers.",
 ];
 
@@ -806,7 +806,7 @@ export default function CustomizeTemplate() {
                   {split && (
                     <>
                       <h3 className="mt-6 text-lg font-bold text-heading">Which levels?</h3>
-                      <p className="mt-1 text-sm text-muted-foreground">Pick the levels. They decide what area each register covers.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">Pick the levels where registers are needed. Each register covers one boundary at that level.</p>
                       <div className="mt-4 overflow-visible rounded-md border border-[#D6D5D4]">
                         <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: "200px minmax(260px, 360px)" }}>
                           <span className="px-4 py-2.5">Event</span>
