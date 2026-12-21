@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { attendanceActions, getRegisters, getState } from "@/lib/attendance-store";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { ChipMultiSelect } from "@/components/chip-multiselect";
+import { faceGap, oneFaceCheck } from "@/lib/face-checks";
 import { hasGeneratedRegisters } from "./attendance-home";
 import { AlertCard, Dropdown as DigitDropdown, TooltipWrapper } from "@egovernments/digit-ui-components";
 
@@ -71,9 +72,8 @@ const RECORDERS = [
 // Face check settings, asked per event on Verification when face check is on.
 const FACE_MATCH = ["70", "75", "80", "85", "90", "95"];
 const FACE_CHECKS = ["1", "2", "3", "4"];
-const FACE_GAPS = ["30 min", "1 hour", "1.5 hours", "2 hours", "3 hours", "4 hours"];
-const FACE_DEFAULTS = { faceMatch: "85", faceChecks: "2", faceGap: "2 hours", faceFrom: "09:00", faceTo: "15:00" };
-const faceTimesWrong = (s) => s.face && !!s.faceFrom && !!s.faceTo && s.faceTo <= s.faceFrom;
+const FACE_DEFAULTS = { faceMatch: "85", faceChecks: "2", faceFrom: "09:00", faceTo: "15:00" };
+const faceTimesWrong = (s) => s.face && !oneFaceCheck(s) && !!s.faceFrom && !!s.faceTo && s.faceTo <= s.faceFrom;
 // How the two sessions of a twice-a-day event add up to a working day (asked on Frequency).
 const FREQ_TABLE = "260px 320px minmax(0,1fr)";
 // A function, because req is defined further down this file.
@@ -534,7 +534,7 @@ export default function CustomizeTemplate() {
   const [rolesMode, setRolesMode] = useState(() => first?.rolesMode ?? "same");
   const [sharedRoles, setSharedRoles] = useState(() => (first?.rolesMode !== "different" ? first?.roles ?? [] : []));
   // Verification: one set of answers for all events (ticked by default) or a row per event.
-  const MARK_KEYS = ["face", "sign", "faceMatch", "faceChecks", "faceGap", "faceFrom", "faceTo"];
+  const MARK_KEYS = ["face", "sign", "faceMatch", "faceChecks", "faceFrom", "faceTo"];
   const [markMode, setMarkMode] = useState(() => first?.markMode ?? "same");
   const [sharedMark, setSharedMark] = useState(() => {
     const base = newEventSetup();
@@ -956,7 +956,7 @@ export default function CustomizeTemplate() {
                             "Face check",
                             req("Face match needed (%)"),
                             req("Face checks per day"),
-                            req("Wait between face checks"),
+                            "Wait between face checks",
                             req("First face check at"),
                             req("Last face check at"),
                             "PIN if face does not match",
@@ -985,9 +985,20 @@ export default function CustomizeTemplate() {
                                 <>
                                   <td className={cell}><DigitSelect label={`Face match needed (%) ${at}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => setMark({ faceMatch })} /></td>
                                   <td className={cell}><DigitSelect label={`Face checks per day ${at}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => setMark({ faceChecks })} /></td>
-                                  <td className={cell}><DigitSelect label={`Wait between face checks ${at}`} options={FACE_GAPS} value={s.faceGap} onChange={(faceGap) => setMark({ faceGap })} /></td>
-                                  <td className={cell}><DigitSelect label={`First face check at ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => setMark({ faceFrom })} /></td>
-                                  <td className={cell}><DigitSelect label={`Last face check at ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} /></td>
+                                  <td className={cell}>
+                                    {/* Worked out from the checks a day and the first and last check; not asked. */}
+                                    <span className="flex h-10 min-w-[150px] items-center whitespace-nowrap rounded-md bg-[#F3F3F3] px-3 text-sm text-[#363636]">
+                                      {oneFaceCheck(s) ? "Not needed" : faceGap(s) ? `Every ${faceGap(s)}` : "—"}
+                                    </span>
+                                  </td>
+                                  <td className={cell}><DigitSelect label={oneFaceCheck(s) ? `Face check at ${at}` : `First face check at ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => setMark({ faceFrom })} /></td>
+                                  <td className={cell}>
+                                    {oneFaceCheck(s) ? (
+                                      <span className="flex h-10 min-w-[150px] items-center whitespace-nowrap rounded-md bg-[#F3F3F3] px-3 text-sm text-[#363636]">Not needed</span>
+                                    ) : (
+                                      <DigitSelect label={`Last face check at ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} />
+                                    )}
+                                  </td>
                                   <td className={cell}>
                                     {/* Can't be changed: anyone whose face does not match can always use their PIN. */}
                                     <Switch label={`PIN if face does not match ${at}, always on`} checked disabled text="Always on" onChange={() => {}} />

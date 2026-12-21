@@ -1,4 +1,5 @@
 // Excel template generation, parsing and downloads for the attendance flow.
+import { faceGap, oneFaceCheck } from "./face-checks";
 import { attendanceActions, getRegisters, getState, mappedUsers } from "./attendance-store";
 
 const BOUNDARY_COLUMNS = [
@@ -401,7 +402,7 @@ function eventInstructions(events) {
         x.checkIn !== false && x.checkOut !== false && x.recorder ? [`   ${x.name} check-out: ${recorderNote(x.recorder)}`] : [],
       ),
       ...(e.setup.face && e.setup.faceMatch
-        ? [`   Face check: ${e.setup.faceMatch}% match, ${e.setup.faceChecks} ${e.setup.faceChecks === "1" ? "time" : "times"} a day, ${e.setup.faceGap} apart, from ${e.setup.faceFrom} to ${e.setup.faceTo}. If the face does not match, the PIN can be used.`]
+        ? [`   Face check: ${e.setup.faceMatch}% match, ${oneFaceCheck(e.setup) ? `once a day at ${e.setup.faceFrom}` : `${e.setup.faceChecks} times a day from ${e.setup.faceFrom} to ${e.setup.faceTo}, every ${faceGap(e.setup) ?? "—"}`}. If the face does not match, the PIN can be used.`]
         : []),
       ...(e.setup.sessions.length > 1 && e.setup.fullDay ? [`   What counts as a full day: ${e.setup.fullDay}`] : []),
       `   Day attendance: ${dayRule(e.setup)}`,
