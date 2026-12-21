@@ -601,7 +601,7 @@ export default function CustomizeTemplate() {
   // Columns: the shared levels, or every level at least one event uses.
   const whereColumns = sameWhere ? whereLevels : levelOrder([...new Set(picked.flatMap((e) => eventLevels(e)))]);
   // Different per event: no lines between the level columns (only after Boundary Level).
-  const levelLine = () => "";
+  const levelLine = (i) => (i === 0 ? "border-l border-[#D6D5D4]" : "");
   // With no level columns yet, the Boundary Level column takes the rest of the row (repeat(0) is not valid CSS).
   const whereCols = whereColumns.length ? `200px 260px repeat(${whereColumns.length}, minmax(0, 1fr))` : "200px minmax(260px, 360px) minmax(0, 1fr)";
   const pickedPlaces = (() => {
@@ -788,7 +788,7 @@ export default function CustomizeTemplate() {
                     <div className="mt-6 overflow-visible rounded-md border border-[#D6D5D4]">
                       <div className="grid rounded-t-md bg-muted text-sm font-bold text-heading" style={{ gridTemplateColumns: whereCols }}>
                         <span className="px-4 py-2.5">Event</span>
-                        <span className="flex items-center gap-1.5 px-4 py-2.5">
+                        <span className="flex items-center gap-1.5 border-l border-[#D6D5D4] px-4 py-2.5">
                           Boundary Level <span className="text-[#B91900]">*</span> {BoundaryTip}
                         </span>
                         {whereColumns.map((l, i) => (
@@ -808,7 +808,7 @@ export default function CustomizeTemplate() {
                         return (
                           <div key={e.name} className="grid border-t border-[#D6D5D4]" style={{ gridTemplateColumns: whereCols }}>
                             <span className="px-4 py-4 text-sm font-semibold text-[#363636]">{e.name}</span>
-                            <div className="px-3 py-2">
+                            <div className="border-l border-[#D6D5D4] px-3 py-2">
                               <ChipMultiSelect
                                 id={e.shared ? "where-levels" : `where-levels-${e.name.replace(/\W+/g, "-")}`}
                                 label={`Boundary levels for ${who}`}
@@ -845,7 +845,7 @@ export default function CustomizeTemplate() {
                           <span className="px-4 py-2.5 font-bold text-heading">
                             Total selected: {whereRows.reduce((n, e) => n + whereColumns.reduce((m, l) => m + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0), 0)}
                           </span>
-                          <span />
+                          <span className="border-l border-[#D6D5D4]" />
                           {whereColumns.map((l, i) => {
                             const n = whereRows.reduce((sum, e) => sum + ((e.shared ? sharedAreas : setupOf(e.name).areas)?.[l]?.length ?? 0), 0);
                             return (
