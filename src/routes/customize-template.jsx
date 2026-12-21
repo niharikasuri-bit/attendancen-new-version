@@ -737,9 +737,9 @@ export default function CustomizeTemplate() {
                                   value={e.name}
                                   onChange={(ev) => set({ name: ev.target.value })}
                                   onBlur={() => set({ touched: true })}
-                                  className={`${dateClass} ${error ? "border-destructive" : ""}`}
+                                  className={`${dateClass} ${error ? "!border-[#B91900]" : ""}`}
                                 />
-                                {error && <p id={`${e.id}-error`} className="mt-1 text-xs text-destructive">{error}</p>}
+                                {error && <p id={`${e.id}-error`} className="mt-1 text-xs text-[#B91900]">{error}</p>}
                               </div>
                             </div>
                           ) : (
@@ -981,13 +981,13 @@ export default function CustomizeTemplate() {
                           const s = e.shared ? { ...newEventSetup(), ...sharedMark } : setupOf(e.name);
                           const at = e.shared ? "for all events" : `for ${e.name}`;
                           const setMark = (patch) => (e.shared ? setSharedMark((x) => ({ ...x, ...patch })) : update(e.name, patch));
-                          const cell = "px-2 py-2.5 align-middle";
+                          const cell = "px-2 py-2.5 align-top";
                           return (
                             <tr key={e.name} className="border-t border-border">
-                              <th scope="row" className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left text-sm font-semibold text-foreground">{e.name}</th>
+                              <th scope="row" className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left align-top text-sm font-semibold text-foreground"><span className="flex h-10 items-center">{e.name}</span></th>
                               <td className={cell}>
                                 {/* At least one check stays on: turning one off locks the other on. */}
-                                <Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} lockedTip="At least one verification mode is needed." onChange={(face) => setMark({ face })} />
+                                <div className="flex h-10 items-center"><Switch label={`Face check ${at}`} checked={s.face} locked={!s.sign} lockedTip="At least one verification mode is needed." onChange={(face) => setMark({ face })} /></div>
                               </td>
                               {s.face ? (
                                 <>
@@ -998,7 +998,14 @@ export default function CustomizeTemplate() {
                                     {oneFaceCheck(s) ? (
                                       <span className="flex h-10 min-w-[150px] items-center whitespace-nowrap rounded-md bg-[#F3F3F3] px-3 text-sm text-[#363636]">Not needed</span>
                                     ) : (
-                                      <DigitSelect label={`Last face check at ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} />
+                                      <>
+                                        <DigitSelect label={`Last face check at ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} invalid={faceTimesWrong(s)} />
+                                        {faceTimesWrong(s) && (
+                                          <p role="alert" className="mt-1 flex items-center gap-1 text-xs text-[#B91900]">
+                                            <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" /> Must be later than the first check.
+                                          </p>
+                                        )}
+                                      </>
                                     )}
                                   </td>
                                   <td className={cell}>
@@ -1009,7 +1016,7 @@ export default function CustomizeTemplate() {
                                   </td>
                                   <td className={cell}>
                                     {/* Can't be changed: anyone whose face does not match can always use their PIN. */}
-                                    <Switch label={`PIN if face does not match ${at}, always on`} checked disabled text="Always on" onChange={() => {}} />
+                                    <div className="flex h-10 items-center"><Switch label={`PIN if face does not match ${at}, always on`} checked disabled text="Always on" onChange={() => {}} /></div>
                                   </td>
                                 </>
                               ) : (
@@ -1017,8 +1024,8 @@ export default function CustomizeTemplate() {
                                   <span className="flex h-10 items-center rounded-md bg-[#F3F3F3] px-3 text-sm text-[#505A5F]">No face check for this event</span>
                                 </td>
                               )}
-                              <td className="border-l border-border px-3 py-2.5 align-middle">
-                                <Switch label={`Signature ${at}`} checked={s.sign} locked={!s.face} lockedTip="At least one verification mode is needed." onChange={(sign) => setMark({ sign })} />
+                              <td className="border-l border-border px-3 py-2.5 align-top">
+                                <div className="flex h-10 items-center"><Switch label={`Signature ${at}`} checked={s.sign} locked={!s.face} lockedTip="At least one verification mode is needed." onChange={(sign) => setMark({ sign })} /></div>
                               </td>
                             </tr>
                           );
@@ -1026,7 +1033,6 @@ export default function CustomizeTemplate() {
                       </tbody>
                     </table>
                   </div>
-                  {picked.some((e) => faceTimesWrong(setupOf(e.name))) && <p className="mt-3 text-sm text-destructive">The last check must be later than the first check.</p>}
                 </>
               )}
 
