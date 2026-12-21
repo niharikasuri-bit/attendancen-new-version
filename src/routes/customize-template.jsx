@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, ChevronUp, CircleAlert, Layers, ListFilter, MapPin, Plus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, X } from "lucide-react";
 import { AppShell, Breadcrumb, FlowFooter } from "@/components/app-shell";
 import { AREA_LEVELS, areaOptions, countOf, emptyAreas, levelTotal, levelsOf, setArea } from "@/lib/boundaries";
 import { Checkbox, RadioDot, backButtonClass, primaryButtonClass } from "@/components/flow-controls";
@@ -485,9 +485,9 @@ function Switch({ checked, onChange, label, locked = false, text, disabled = fal
 
 /** Boundaries step: how the picks turn into registers. */
 const WHERE_STEPS = [
-  { icon: Layers, title: "Pick a level", text: "Choose a level, like LGA or Ward. It sets how big each register's area is." },
-  { icon: MapPin, title: "Pick the boundaries", text: "Choose the boundaries at that level. For example, 5 wards make 5 registers." },
-  { icon: ListFilter, title: "Get specific if needed", text: "Add a smaller level, like Ward under LGA, to choose exactly which boundaries need a register." },
+  "Pick a level, like LGA or Ward. It sets how big each register's area is.",
+  "Pick the boundaries at that level. For example, 5 wards make 5 registers.",
+  "To get more specific, add a smaller level, like Ward under LGA, and choose exactly which boundaries need a register.",
 ];
 
 const BoundaryTip = (
@@ -774,10 +774,8 @@ export default function CustomizeTemplate() {
                         style={{ maxWidth: "none" }}
                         additionalElements={[
                           <ol key="steps" className="list-decimal space-y-1 pl-5 pr-6 text-sm text-[#363636]">
-                            {WHERE_STEPS.map(({ title, text }) => (
-                              <li key={title}>
-                                <span className="font-semibold">{title}:</span> {text}
-                              </li>
+                            {WHERE_STEPS.map((text) => (
+                              <li key={text}>{text}</li>
                             ))}
                           </ol>,
                         ]}
