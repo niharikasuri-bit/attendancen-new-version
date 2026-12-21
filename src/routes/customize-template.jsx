@@ -964,9 +964,9 @@ export default function CustomizeTemplate() {
                             "Face check",
                             req("Face match needed (%)"),
                             req("Face checks per day"),
-                            "Wait between face checks",
                             req("First face check at"),
                             req("Last face check at"),
+                            "Wait between face checks",
                             "PIN if face does not match",
                           ].map((h, k) => (
                             <th key={k} scope="col" className="whitespace-nowrap px-2 py-3 font-bold first:pl-3">
@@ -993,12 +993,6 @@ export default function CustomizeTemplate() {
                                 <>
                                   <td className={cell}><DigitSelect label={`Face match needed (%) ${at}`} options={FACE_MATCH} value={s.faceMatch} onChange={(faceMatch) => setMark({ faceMatch })} /></td>
                                   <td className={cell}><DigitSelect label={`Face checks per day ${at}`} options={FACE_CHECKS} value={s.faceChecks} onChange={(faceChecks) => setMark({ faceChecks })} /></td>
-                                  <td className={cell}>
-                                    {/* Worked out from the checks a day and the first and last check; not asked. */}
-                                    <span className="flex h-10 min-w-[150px] items-center whitespace-nowrap rounded-md bg-[#F3F3F3] px-3 text-sm text-[#363636]">
-                                      {oneFaceCheck(s) ? "Not needed" : faceGap(s) ? `Every ${faceGap(s)}` : "—"}
-                                    </span>
-                                  </td>
                                   <td className={cell}><DigitSelect label={oneFaceCheck(s) ? `Face check at ${at}` : `First face check at ${at}`} options={TIMES} value={s.faceFrom} onChange={(faceFrom) => setMark({ faceFrom })} /></td>
                                   <td className={cell}>
                                     {oneFaceCheck(s) ? (
@@ -1006,6 +1000,12 @@ export default function CustomizeTemplate() {
                                     ) : (
                                       <DigitSelect label={`Last face check at ${at}`} options={TIMES} value={s.faceTo} onChange={(faceTo) => setMark({ faceTo })} />
                                     )}
+                                  </td>
+                                  <td className={cell}>
+                                    {/* Worked out from the checks a day and the first and last check; not asked. */}
+                                    <span className="flex h-10 min-w-[150px] items-center whitespace-nowrap rounded-md bg-[#F3F3F3] px-3 text-sm text-[#363636]">
+                                      {oneFaceCheck(s) ? "Not needed" : faceGap(s) ? `Every ${faceGap(s)}` : "—"}
+                                    </span>
                                   </td>
                                   <td className={cell}>
                                     {/* Can't be changed: anyone whose face does not match can always use their PIN. */}
